@@ -1,8 +1,26 @@
-# Streamscope
+<p align="center">
+  <img src="assets/streamscope.svg" width="112" alt="">
+</p>
 
-The build of [gamescope](https://github.com/ValveSoftware/gamescope) that [MyGS](https://github.com/my-game-station) uses to
-run a game and capture its picture for streaming. It keeps gamescope's history and licence, and adds MyGS's changes on the
-`main` branch. It is made for MyGS: for a general compositor, use gamescope itself. Everything below is gamescope's own text.
+<h1 align="center">Streamscope</h1>
+
+<p align="center"><b>The compositor MyGS uses to run a game and capture its picture for streaming.</b></p>
+
+Streamscope is a fork of [gamescope](https://github.com/ValveSoftware/gamescope), made for
+[MyGS](https://github.com/my-game-station). It keeps gamescope's history and licence, and adds MyGS's changes on the `main`
+branch. For a general compositor, use gamescope itself.
+
+```mermaid
+flowchart LR
+  G[Game] --> S[Streamscope]
+  S --> E[Video encoder]
+  E --> P[Phone]
+  E --> T[TV]
+  E --> L[Laptop]
+```
+
+MyGS builds and starts Streamscope itself, so there is nothing to install from here. Everything below is gamescope's own
+text.
 
 ## gamescope: the micro-compositor formerly known as steamcompmgr
 
