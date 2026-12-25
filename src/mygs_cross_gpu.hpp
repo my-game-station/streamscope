@@ -13,7 +13,7 @@
 #include <span>
 #include <string>
 
-namespace ags_cross_gpu
+namespace mygs_cross_gpu
 {
 	// How the frame reaches the linear image the host compositor reads.
 	enum class Path
@@ -57,20 +57,20 @@ namespace ags_cross_gpu
 	Switches read_switches( GetEnv getEnv )
 	{
 		Switches s;
-		if ( is( getEnv( "AGS_STREAMSCOPE_CROSS_GPU_COPY" ), "0" ) )
+		if ( is( getEnv( "MYGS_STREAMSCOPE_CROSS_GPU_COPY" ), "0" ) )
 			s.bCopy = false;
-		if ( is( getEnv( "AGS_STREAMSCOPE_CROSS_GPU_QUEUE" ), "general" ) )
+		if ( is( getEnv( "MYGS_STREAMSCOPE_CROSS_GPU_QUEUE" ), "general" ) )
 			s.bTransferQueue = false;
-		if ( is( getEnv( "AGS_STREAMSCOPE_CROSS_GPU_COMPOSITE" ), "linear" ) )
+		if ( is( getEnv( "MYGS_STREAMSCOPE_CROSS_GPU_COMPOSITE" ), "linear" ) )
 			s.eComposite = CompositeTarget::LinearHost;
-		const char *pszSync = getEnv( "AGS_STREAMSCOPE_CROSS_GPU_SYNC" );
+		const char *pszSync = getEnv( "MYGS_STREAMSCOPE_CROSS_GPU_SYNC" );
 		if ( is( pszSync, "thread" ) )
 			s.eSync = Sync::Thread;
 		else if ( is( pszSync, "block" ) )
 			s.eSync = Sync::Block;
-		if ( is( getEnv( "AGS_STREAMSCOPE_CROSS_GPU_STATS" ), "0" ) )
+		if ( is( getEnv( "MYGS_STREAMSCOPE_CROSS_GPU_STATS" ), "0" ) )
 			s.bStats = false;
-		if ( is( getEnv( "AGS_STREAMSCOPE_CROSS_GPU_SHARED_RING" ), "0" ) )
+		if ( is( getEnv( "MYGS_STREAMSCOPE_CROSS_GPU_SHARED_RING" ), "0" ) )
 			s.bSharedRing = false;
 		return s;
 	}
@@ -99,7 +99,7 @@ namespace ags_cross_gpu
 	// What the backend knows about one frame.
 	struct FrameFacts
 	{
-		bool bCopyAllowed = true;        // AGS_STREAMSCOPE_CROSS_GPU_COPY
+		bool bCopyAllowed = true;        // MYGS_STREAMSCOPE_CROSS_GPU_COPY
 		const char *pszCompositeReason = nullptr; // set when Streamscope would composite on one GPU too
 		uint32_t uLayerCount = 0;
 		bool bTexture = false;

@@ -115,7 +115,7 @@ namespace xcb {
     return reply->type != XCB_NONE;
   }
 
-  // AGS: the managed toplevel of process [pid] that Gamescope should show: Gamescope's focused
+  // MyGS: the managed toplevel of process [pid] that Gamescope should show: Gamescope's focused
   // window when it is ours, else our largest real (not override-redirect, not 1x1) root child,
   // viewable ones first. Wine's offscreen client windows sit under a hidden 1x1 parent instead.
   static std::optional<xcb_window_t> getOwnToplevel(xcb_connection_t* connection, uint32_t pid) {
@@ -182,7 +182,7 @@ namespace xcb {
     uint16_t width, height;
   };
 
-  // AGS: a child may flip at its own size inside a root-sized toplevel only as a direct
+  // MyGS: a child may flip at its own size inside a root-sized toplevel only as a direct
   // child (its geometry is then relative to the toplevel) with no viewable sibling larger
   // than 1x1 (GDI or launcher content would vanish under the bypassed picture).
   static bool aloneInToplevel(xcb_window_t parent, xcb_window_t toplevel, const std::vector<SiblingInfo>& siblings) {
@@ -195,7 +195,7 @@ namespace xcb {
     return true;
   }
 
-  // AGS: aloneInToplevel from the server, in two pipelined round trips (one with no
+  // MyGS: aloneInToplevel from the server, in two pipelined round trips (one with no
   // siblings). Any query failure says no.
   static bool isOnlyViewableDirectChild(xcb_connection_t* connection, xcb_window_t window, xcb_window_t toplevel) {
     auto ownCookie = xcb_query_tree(connection, window);

@@ -7,10 +7,10 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
-#include "../src/ags_highlight.hpp"
-#include "../src/ags_frame.hpp"
+#include "../src/mygs_highlight.hpp"
+#include "../src/mygs_frame.hpp"
 
-using namespace ags_highlight;
+using namespace mygs_highlight;
 
 static const std::string box = R"({"kind":"future","x":10,"y":20,"width":60,"height":30})";
 static const std::string prefix = R"({"version":1,"extra":true,"window":{"width":100,"height":80},"boxes":[)";
@@ -100,9 +100,9 @@ static void sockets()
 		};
 		int a = connectClient();
 		assert( sendLine( a, valid + "\n" ) && server.matches( 100, 80 ) );
-		ags_frame::Reporter reporter;
+		mygs_frame::Reporter reporter;
 		auto focus = [&]( uint64_t seq ) {
-			std::optional<ags_frame::Focus> snapshot;
+			std::optional<mygs_frame::Focus> snapshot;
 			if ( seq )
 				snapshot.emplace().seq = seq;
 			const auto e = reporter.step( snapshot, {}, {} );
@@ -147,16 +147,16 @@ static void mapping()
 	held.refit( 640, 360, sx, sy, x, y );
 	assert( sx == 3 && sy == 3 && x == -10 && y == 5 );
 	// 0225. Wine keeps a wide surface but draws a narrower buffer.
-	ags_frame::Reporter reporter;
-	ags_frame::Focus focus;
+	mygs_frame::Reporter reporter;
+	mygs_frame::Focus focus;
 	focus.seq = 17;
 	focus.windowW = 2560;
 	focus.windowH = 1080;
 	focus.drawnW = 1920;
 	focus.drawnH = 1080;
-	ags_frame::Inputs in{ false, true, 2560, 1080, 0 };
+	mygs_frame::Inputs in{ false, true, 2560, 1080, 0 };
 	assert( !reporter.step( focus, {}, in ).followContent );
-	in.now = ags_follow::k_ulHoldNs;
+	in.now = mygs_follow::k_ulHoldNs;
 	auto picture = reporter.step( focus, {}, in ).followContent;
 	assert( picture && picture->width == 1920 && picture->height == 1080 );
 	State state{ 960, 540, { { 50, 80, 200, 60 } } };

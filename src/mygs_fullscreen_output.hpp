@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ags_fullscreen_output
+namespace mygs_fullscreen_output
 {
 	// The output a nested full screen window asks for: the first of the -O names
 	// ("DP-1,HDMI-A-1") that exists, else the desktop's first output in its order

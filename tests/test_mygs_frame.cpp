@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-#include "../src/ags_frame.hpp"
+#include "../src/mygs_frame.hpp"
 
 #include <cassert>
 
-using namespace ags_frame;
+using namespace mygs_frame;
 
 static Focus window(uint64_t seq, int32_t w, int32_t h)
 {
@@ -42,13 +42,13 @@ int main()
 		e = r.step(window(1, 2560, 1080), shown, off); // presented, but not the game's layer
 		assert(!e.focus && !e.firstFrame && !e.size);
 		e = r.step(window(1, 2560, 1080), drawn, off);
-		assert(e.firstFrame == 1u && (e.size == ags_ready::WindowSize{1, 2560, 1080}));
+		assert(e.firstFrame == 1u && (e.size == mygs_ready::WindowSize{1, 2560, 1080}));
 		assert(quiet(r.step(window(1, 2560, 1080), drawn, off)));
 
 		// A size change once; a pass without a present reports nothing.
 		assert(quiet(r.step(window(1, 1920, 1080), none, off)));
 		e = r.step(window(1, 1920, 1080), shown, off);
-		assert(!e.firstFrame && (e.size == ags_ready::WindowSize{1, 1920, 1080}));
+		assert(!e.firstFrame && (e.size == mygs_ready::WindowSize{1, 1920, 1080}));
 		assert(quiet(r.step(window(1, 1920, 1080), drawn, off)));
 
 		// Zero sizes are ignored.
@@ -62,11 +62,11 @@ int main()
 
 		// A new window of the same size: its own first frame and size.
 		e = r.step(window(2, 1920, 1080), drawn, off);
-		assert(e.focus == 2u && e.firstFrame == 2u && (e.size == ags_ready::WindowSize{2, 1920, 1080}));
+		assert(e.focus == 2u && e.firstFrame == 2u && (e.size == mygs_ready::WindowSize{2, 1920, 1080}));
 
 		// Back to the first window: no second first frame; a remap gives one.
 		e = r.step(window(1, 1920, 1080), drawn, off);
-		assert(e.focus == 1u && !e.firstFrame && (e.size == ags_ready::WindowSize{1, 1920, 1080}));
+		assert(e.focus == 1u && !e.firstFrame && (e.size == mygs_ready::WindowSize{1, 1920, 1080}));
 		r.mapped(1);
 		assert(!r.step(window(1, 1920, 1080), shown, off).size); // no size until its first frame
 		assert(r.step(window(1, 1920, 1080), drawn, off).firstFrame == 1u);
@@ -103,13 +103,13 @@ int main()
 		assert(!e.followChanged && !e.followWindow && !e.followContent);
 		in.now = 300 * ms;
 		e = r.step(window(1, 800, 600), none, in);
-		assert(e.followChanged && (e.followWindow == ags_follow::Target{ags_follow::Size{800, 600}}));
-		assert((e.followContent == ags_follow::Size{800, 600}) && (e.drawn == ags_follow::Size{800, 600}));
+		assert(e.followChanged && (e.followWindow == mygs_follow::Target{mygs_follow::Size{800, 600}}));
+		assert((e.followContent == mygs_follow::Size{800, 600}) && (e.drawn == mygs_follow::Size{800, 600}));
 
 		// Focus leaves: the decision holds and is still applied every pass.
 		in.now = 400 * ms;
 		e = r.step(std::nullopt, none, in);
-		assert(!e.followChanged && (e.followWindow == ags_follow::Target{ags_follow::Size{800, 600}}) && !e.followContent);
+		assert(!e.followChanged && (e.followWindow == mygs_follow::Target{mygs_follow::Size{800, 600}}) && !e.followContent);
 
 		// A full-screen window: fullscreen at once; the content back to the screen after the hold.
 		in.now = 500 * ms;
@@ -118,7 +118,7 @@ int main()
 		assert(e.followChanged && e.followWindow && !*e.followWindow && !e.followContent);
 		in.now = 800 * ms;
 		e = r.step(game, none, in);
-		assert((e.followContent == ags_follow::Size{2560, 1080}));
+		assert((e.followContent == mygs_follow::Size{2560, 1080}));
 
 		// The content buffer counts, not the window: a 1920x1080 buffer on a 2560x1080 surface.
 		game.drawnW = 1920;
@@ -126,7 +126,7 @@ int main()
 		assert(!r.step(game, none, in).followContent);
 		in.now = 1200 * ms;
 		e = r.step(game, none, in);
-		assert((e.followContent == ags_follow::Size{1920, 1080}) && (e.drawn == ags_follow::Size{1920, 1080}));
+		assert((e.followContent == mygs_follow::Size{1920, 1080}) && (e.drawn == mygs_follow::Size{1920, 1080}));
 	}
 	return 0;
 }

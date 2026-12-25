@@ -73,7 +73,7 @@ struct commit_t final : public gamescope::RcObject, public gamescope::IWaitable,
 
 	uint64_t win_seq = 0;
 	struct wlr_surface *surf = nullptr;
-	// AGS: surf's serial; compared instead of surf, whose address a new surface can take.
+	// MyGS: surf's serial; compared instead of surf, whose address a new surface can take.
 	uint64_t surfSerial = 0;
 	std::vector<wlserver_presentation_feedback_ref> presentation_feedbacks;
 
@@ -83,7 +83,7 @@ struct commit_t final : public gamescope::RcObject, public gamescope::IWaitable,
 	uint64_t predicted_present_time = 0;
 	uint64_t earliest_present_time = 0;
 	uint64_t present_time = 0;
-	// AGS: CLOCK_MONOTONIC when the client committed (presented) this buffer.
+	// MyGS: CLOCK_MONOTONIC when the client committed (presented) this buffer.
 	uint64_t arrival_time = 0;
 
 	std::mutex m_WaitableCommitStateMutex;

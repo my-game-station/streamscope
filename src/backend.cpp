@@ -3,7 +3,7 @@
 #include "vblankmanager.hpp"
 #include "convar.h"
 #include "wlserver.hpp"
-#if AGS_TEST_HOOKS
+#if MYGS_TEST_HOOKS
 #include "log.hpp"
 #include <mutex>
 #include <unordered_set>
@@ -74,12 +74,12 @@ namespace gamescope
     // CBaseBackendFb
     /////////////////
 
-#if AGS_TEST_HOOKS
+#if MYGS_TEST_HOOKS
     // Framebuffers that keep a client release point: a release point nobody signals stalls the
     // client (NVIDIA waits for every image's release in vkDestroySwapchainKHR).
     static std::mutex s_HeldMutex;
     static std::unordered_set<CBaseBackendFb *> s_HeldFbs;
-    static void AgsHeld( CBaseBackendFb *pFb, bool bHeld )
+    static void MygsHeld( CBaseBackendFb *pFb, bool bHeld )
     {
         std::scoped_lock lock( s_HeldMutex );
         if ( bHeld )
@@ -87,9 +87,9 @@ namespace gamescope
         else
             s_HeldFbs.erase( pFb );
     }
-    void AgsLogHeldReleasePoints()
+    void MygsLogHeldReleasePoints()
     {
-        static LogScope s_Log( "ags_release" );
+        static LogScope s_Log( "mygs_release" );
         std::scoped_lock lock( s_HeldMutex );
         std::string sList;
         for ( CBaseBackendFb *pFb : s_HeldFbs )
@@ -97,7 +97,7 @@ namespace gamescope
         s_Log.infof( "%zu framebuffer(s) hold a release point, references:%s", s_HeldFbs.size(), sList.c_str() );
     }
 #else
-    static void AgsHeld( CBaseBackendFb *, bool ) {}
+    static void MygsHeld( CBaseBackendFb *, bool ) {}
 #endif
 
     CBaseBackendFb::CBaseBackendFb()
@@ -108,7 +108,7 @@ namespace gamescope
     {
         // I do not own the client buffer, but I released that in DecRef.
         //assert( !HasLiveReferences() );
-        AgsHeld( this, false );
+        MygsHeld( this, false );
     }
 
     uint32_t CBaseBackendFb::IncRef()
@@ -134,7 +134,7 @@ namespace gamescope
         if ( !uRefCount )
         {
             m_pReleasePoint = nullptr;
-            AgsHeld( this, false );
+            MygsHeld( this, false );
             if ( m_pClientBuffer )
             {
                 wlserver_lock();
@@ -164,7 +164,7 @@ namespace gamescope
         }
 
         m_pReleasePoint = nullptr;
-        AgsHeld( this, false );
+        MygsHeld( this, false );
     }
 
     void CBaseBackendFb::SetReleasePoint( std::shared_ptr<CReleaseTimelinePoint> pReleasePoint )
@@ -173,7 +173,7 @@ namespace gamescope
             return;
 
         m_pReleasePoint = pReleasePoint;
-        AgsHeld( this, m_pReleasePoint != nullptr );
+        MygsHeld( this, m_pReleasePoint != nullptr );
 
         if ( m_pClientBuffer && GetRefCount() )
         {

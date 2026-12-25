@@ -11,12 +11,12 @@
 #include "refresh_rate.h"
 #include "waitable.h"
 #include "Utils/TempFiles.h"
-#include "ags_identity.hpp"
-#include "ags_dmabuf_feedback.hpp"
-#include "ags_cross_gpu.hpp"
-#include "ags_follow_window.hpp"
-#include "ags_remote.hpp"
-#include "ags_fullscreen_output.hpp"
+#include "mygs_identity.hpp"
+#include "mygs_dmabuf_feedback.hpp"
+#include "mygs_cross_gpu.hpp"
+#include "mygs_follow_window.hpp"
+#include "mygs_remote.hpp"
+#include "mygs_fullscreen_output.hpp"
 
 #include <cstring>
 #include <unordered_map>
@@ -339,7 +339,7 @@ namespace gamescope
         wp_fractional_scale_v1 *m_pFractionalScale = nullptr;
         wl_subsurface *m_pSubsurface = nullptr;
         libdecor_frame *m_pFrame = nullptr;
-        std::string m_szTitle = ags_identity::title();
+        std::string m_szTitle = mygs_identity::title();
         libdecor_window_state m_eWindowState = LIBDECOR_WINDOW_STATE_NONE;
         std::vector<wl_output *> m_pOutputs;
         std::atomic<uint64_t> m_ulOutputSize = { 0 };
@@ -525,7 +525,7 @@ namespace gamescope
         virtual bool SetFollowWindow( uint32_t uWidth, uint32_t uHeight ) override;
         virtual bool SetFollowContent( uint32_t uWidth, uint32_t uHeight ) override;
 
-        // AGS_STREAMSCOPE=1: the floating window size of the followed picture's shape for a host
+        // MYGS_STREAMSCOPE=1: the floating window size of the followed picture's shape for a host
         // window of this size, if one is followed. Any thread.
         std::optional<std::pair<uint32_t, uint32_t>> FollowContentSize( uint32_t uWidth, uint32_t uHeight ) const;
 
@@ -575,15 +575,15 @@ namespace gamescope
         bool ImportAcquirePoint( int nSyncFd, uint64_t ulPoint );
         bool m_bCrossGpuInit = false;
         bool m_bCrossGpuFailed = false;
-        bool m_bCrossGpuBlock = false;           // AGS_STREAMSCOPE_CROSS_GPU_SYNC=block
+        bool m_bCrossGpuBlock = false;           // MYGS_STREAMSCOPE_CROSS_GPU_SYNC=block
         bool m_bCrossGpuSyncobj = false;         // linux-drm-syncobj in use
         uint32_t m_uCrossGpuNoSlot = 0;          // presents in a row with every ring image busy
         std::optional<CrossGpuFrame_t> m_oCrossGpuPending;
         // The composite ring, then the copy ring (unused when copies use the composite ring).
         std::array<CrossGpuSlot_t, 2 * k_uCrossGpuRing> m_CrossGpuSlots{};
-        ags_cross_gpu::CopyGate m_CrossGpuCopyGate;
+        mygs_cross_gpu::CopyGate m_CrossGpuCopyGate;
         uint64_t m_ulCrossGpuFrames = 0;
-        ags_cross_gpu::Stats m_CrossGpuStats;
+        mygs_cross_gpu::Stats m_CrossGpuStats;
         uint64_t m_ulCrossGpuStatsStart = 0;
 
         // linux-drm-syncobj state, when used.
@@ -617,9 +617,9 @@ namespace gamescope
         std::shared_ptr<std::vector<uint32_t>> m_pIcon;
         void UpdateToplevel();
         std::atomic<bool> m_bDesiredFullscreenState = { false };
-        // AGS_STREAMSCOPE_FOLLOW_WINDOW: the X window size to show windowed, none for fullscreen.
-        std::optional<ags_follow::Size> m_oFollowSize;
-        // AGS_STREAMSCOPE=1: the shape of the picture (packed width << 32 | height), 0 when not set.
+        // MYGS_STREAMSCOPE_FOLLOW_WINDOW: the X window size to show windowed, none for fullscreen.
+        std::optional<mygs_follow::Size> m_oFollowSize;
+        // MYGS_STREAMSCOPE=1: the shape of the picture (packed width << 32 | height), 0 when not set.
         std::atomic<uint64_t> m_ulFollowContent = { 0 };
 
         bool m_bHostCompositorIsCurrentlyVRR = false;
@@ -907,7 +907,7 @@ namespace gamescope
                 outputs.push_back( pOutput );
                 names.push_back( info.sName );
             }
-            int nIndex = ags_fullscreen_output::pick( g_sOutputName ? g_sOutputName : "", m_OutputOrder, names );
+            int nIndex = mygs_fullscreen_output::pick( g_sOutputName ? g_sOutputName : "", m_OutputOrder, names );
             return nIndex >= 0 ? outputs[ nIndex ] : nullptr;
         }
 
@@ -1056,7 +1056,7 @@ namespace gamescope
         bool m_bCanUseModifiers = false;
         std::unordered_map<uint32_t, std::vector<uint64_t>> m_FormatModifiers;
         zwp_linux_dmabuf_feedback_v1 *m_pDmabufFeedback = nullptr;
-        ags_dmabuf::Feedback m_DmabufFeedback;
+        mygs_dmabuf::Feedback m_DmabufFeedback;
         bool m_bCrossGpu = false;
         std::unordered_map<uint32_t, wl_buffer *> m_ImportedFbs;
 
@@ -1338,7 +1338,7 @@ namespace gamescope
         }
     }
 
-    // AGS switches a windowed local game to fullscreen once the game itself runs: gamescopectl fullscreen 1.
+    // MyGS switches a windowed local game to fullscreen once the game itself runs: gamescopectl fullscreen 1.
     static ConVar<bool> cv_fullscreen( "fullscreen", false, "Make the nested Wayland window fullscreen (1) or windowed (0). No effect on other backends.",
     []( ConVar<bool> &cvFullscreen )
     {
@@ -1351,9 +1351,9 @@ namespace gamescope
             return;
 
         // Following the game window, its size decides.
-        if ( ags_follow::enabled() )
+        if ( mygs_follow::enabled() )
         {
-            xdg_log.infof( "fullscreen %d ignored: AGS_STREAMSCOPE_FOLLOW_WINDOW decides", int( bool( cvFullscreen ) ) );
+            xdg_log.infof( "fullscreen %d ignored: MYGS_STREAMSCOPE_FOLLOW_WINDOW decides", int( bool( cvFullscreen ) ) );
             return;
         }
 
@@ -1524,16 +1524,16 @@ namespace gamescope
             return m_bCrossGpuInit;
         m_bCrossGpuFailed = true;
 
-        const ags_cross_gpu::Switches &sw = ags_cross_gpu::switches();
+        const mygs_cross_gpu::Switches &sw = mygs_cross_gpu::switches();
         // Explicit sync gives each ring image its own release timeline, so not for
         // composites presented straight from the linear output images.
-        const bool bTrySyncobj = sw.eSync == ags_cross_gpu::Sync::Auto && m_pBackend->m_pSyncobjManager &&
-            sw.eComposite == ags_cross_gpu::CompositeTarget::DeviceThenCopy;
+        const bool bTrySyncobj = sw.eSync == mygs_cross_gpu::Sync::Auto && m_pBackend->m_pSyncobjManager &&
+            sw.eComposite == mygs_cross_gpu::CompositeTarget::DeviceThenCopy;
 
         if ( !vulkan_cross_gpu_init( bTrySyncobj ) )
             return false;
 
-        m_bCrossGpuBlock = sw.eSync == ags_cross_gpu::Sync::Block;
+        m_bCrossGpuBlock = sw.eSync == mygs_cross_gpu::Sync::Block;
         m_bCrossGpuSyncobj = bTrySyncobj && vulkan_cross_gpu_exports_sync_fd() && InitCrossGpuSync();
         if ( !m_bCrossGpuBlock )
             m_CrossGpuWaiter = std::thread( [this]() { CrossGpuWaiterThread(); } );
@@ -1789,7 +1789,7 @@ namespace gamescope
     int CWaylandConnector::PresentCrossGpu( const FrameInfo_t *pFrameInfo )
     {
         const uint64_t ulStart = get_time_in_nanos();
-        const ags_cross_gpu::Switches &sw = ags_cross_gpu::switches();
+        const mygs_cross_gpu::Switches &sw = mygs_cross_gpu::switches();
 
         UpdateToplevel();
         if ( !InitCrossGpu() )
@@ -1806,7 +1806,7 @@ namespace gamescope
 
         CrossGpuFrame_t frame;
         frame.ulWakeupTime = g_SteamCompMgrVBlankTime.ulWakeupTime;
-        ags_cross_gpu::PathChoice choice{ ags_cross_gpu::Path::Composite, "hidden" };
+        mygs_cross_gpu::PathChoice choice{ mygs_cross_gpu::Path::Composite, "hidden" };
 
         if ( m_bVisible )
         {
@@ -1825,7 +1825,7 @@ namespace gamescope
 
             const FrameInfo_t::Layer_t *pLayer0 = pFrameInfo->layers.count() ? &pFrameInfo->layers.get( 0 ) : nullptr;
             CVulkanTexture *pTex = pLayer0 ? pLayer0->tex.get() : nullptr;
-            const ags_cross_gpu::FrameFacts facts =
+            const mygs_cross_gpu::FrameFacts facts =
             {
                 .bCopyAllowed       = sw.bCopy,
                 .pszCompositeReason = CrossGpuCompositeReason( pFrameInfo, m_pBackend->SupportsColorManagement() ),
@@ -1848,8 +1848,8 @@ namespace gamescope
                                       pLayer0->colorspace == GAMESCOPE_APP_TEXTURE_COLORSPACE_SRGB || pLayer0->colorspace == GAMESCOPE_APP_TEXTURE_COLORSPACE_PASSTHRU ),
                 .bCtm               = pLayer0 && pLayer0->ctm != nullptr,
             };
-            choice = m_CrossGpuCopyGate.gate( ags_cross_gpu::choose_path( facts ) );
-            static const bool s_bDebug = getenv( "AGS_STREAMSCOPE_CROSS_GPU_DEBUG" ) != nullptr;
+            choice = m_CrossGpuCopyGate.gate( mygs_cross_gpu::choose_path( facts ) );
+            static const bool s_bDebug = getenv( "MYGS_STREAMSCOPE_CROSS_GPU_DEBUG" ) != nullptr;
             if ( s_bDebug )
             {
                 static uint32_t s_uDebug = 0;
@@ -1862,14 +1862,14 @@ namespace gamescope
             // Composites written straight into a linear output image skip the ring.
             gamescope::Rc<CVulkanTexture> pLastOutput = vulkan_get_last_output_image( false, false );
             const bool bLinearOutput = pLastOutput && pLastOutput->GetBackendFb() != nullptr;
-            const bool bCopy = choice.ePath == ags_cross_gpu::Path::Copy;
+            const bool bCopy = choice.ePath == mygs_cross_gpu::Path::Copy;
             std::vector<OwningRc<CVulkanTexture>> &ring = bCopy ? copyRing : compositeRing;
             // Slots of the ring in use; a copy ring of its own has the second half.
             const uint32_t uSlotBase = bCopy && bOwnCopyRing ? k_uCrossGpuRing : 0;
             if ( bCopy || !bLinearOutput )
             {
                 const uint64_t ulCompleted = vulkan_cross_gpu_completed();
-                std::array<ags_cross_gpu::Slot, k_uCrossGpuRing> slots{};
+                std::array<mygs_cross_gpu::Slot, k_uCrossGpuRing> slots{};
                 for ( uint32_t i = 0; i < k_uCrossGpuRing; i++ )
                 {
                     CrossGpuSlot_t &slot = m_CrossGpuSlots[ uSlotBase + i ];
@@ -1882,13 +1882,13 @@ namespace gamescope
                     }
                     CWaylandFb *pFb = static_cast<CWaylandFb *>( ring[ i ]->GetBackendFb() );
                     CWaylandFb *pCopyFb = static_cast<CWaylandFb *>( ring[ i ]->GetCopyBackendFb() );
-                    slots[ i ].bHostHolds = ags_cross_gpu::slot_held( m_bCrossGpuSyncobj, m_bCrossGpuSyncobj && !ReleasePointSignalled( slot ),
+                    slots[ i ].bHostHolds = mygs_cross_gpu::slot_held( m_bCrossGpuSyncobj, m_bCrossGpuSyncobj && !ReleasePointSignalled( slot ),
                         pFb && pFb->HostHolds(), pCopyFb && pCopyFb->HostHolds() );
                     slots[ i ].bGpuBusy = slot.ulCopyPoint > ulCompleted;
                     slots[ i ].ulLastUse = slot.ulLastUse;
                 }
 
-                std::optional<uint32_t> oSlot = ags_cross_gpu::choose_slot( slots );
+                std::optional<uint32_t> oSlot = mygs_cross_gpu::choose_slot( slots );
                 if ( !oSlot )
                 {
                     // Every image is still read: show this frame at the next vblank instead of tearing one.
@@ -1917,7 +1917,7 @@ namespace gamescope
 
             frame.uFrame = vulkan_cross_gpu_begin_frame();
             std::optional<CrossGpuSubmit_t> oSubmit;
-            if ( choice.ePath == ags_cross_gpu::Path::Copy )
+            if ( choice.ePath == mygs_cross_gpu::Path::Copy )
             {
                 frame.pSrc = pLayer0->tex;
                 frame.pImage = ring[ *frame.oSlot - uSlotBase ];
@@ -2099,19 +2099,19 @@ namespace gamescope
     {
         bool bRemote;
         {
-            std::lock_guard lock( ags_remote::g_OutputMutex );
-            bRemote = ags_remote::g_Output.Remote();
+            std::lock_guard lock( mygs_remote::g_OutputMutex );
+            bRemote = mygs_remote::g_Output.Remote();
         }
-        switch ( ags_remote::toplevel_step( m_bVisible, bRemote, m_Planes[0].HasToplevel() ) )
+        switch ( mygs_remote::toplevel_step( m_bVisible, bRemote, m_Planes[0].HasToplevel() ) )
         {
-            case ags_remote::Toplevel::Drop:
+            case mygs_remote::Toplevel::Drop:
                 m_Planes[0].DropToplevel();
                 break;
-            case ags_remote::Toplevel::Create:
+            case mygs_remote::Toplevel::Create:
                 m_Planes[0].CreateToplevel();
                 SetIcon( m_pIcon );
                 break;
-            case ags_remote::Toplevel::Keep:
+            case mygs_remote::Toplevel::Keep:
                 break;
         }
     }
@@ -2127,13 +2127,13 @@ namespace gamescope
     {
         if ( !m_oFollowSize )
             return std::nullopt;
-        return std::pair{ ags_follow::exact_physical( m_oFollowSize->width, uScale ), ags_follow::exact_physical( m_oFollowSize->height, uScale ) };
+        return std::pair{ mygs_follow::exact_physical( m_oFollowSize->width, uScale ), mygs_follow::exact_physical( m_oFollowSize->height, uScale ) };
     }
 
     bool CWaylandConnector::SetFollowWindow( uint32_t uWidth, uint32_t uHeight )
     {
         if ( uWidth && uHeight )
-            m_oFollowSize = ags_follow::Size{ uWidth, uHeight };
+            m_oFollowSize = mygs_follow::Size{ uWidth, uHeight };
         else
             m_oFollowSize.reset();
         m_bDesiredFullscreenState = !m_oFollowSize;
@@ -2146,7 +2146,7 @@ namespace gamescope
              ( oSize->first != g_nOutputWidth || oSize->second != g_nOutputHeight ) )
         {
             xdg_log.infof( "Follow window: %ux%u", oSize->first, oSize->second );
-            ags_remote::SetWindowSize( g_nOutputWidth, g_nOutputHeight, oSize->first, oSize->second );
+            mygs_remote::SetWindowSize( g_nOutputWidth, g_nOutputHeight, oSize->first, oSize->second );
             m_Planes[0].RequestDecorCommit();
             force_repaint();
         }
@@ -2160,7 +2160,7 @@ namespace gamescope
             return std::nullopt;
         auto [uMaxWidth, uMaxHeight] = m_Planes[0].OutputSize();
         // The offered height kept, as SetFollowContent does, so an offered size never shrinks the window.
-        const ags_follow::Size size = ags_follow::window_for( { uint32_t( ul >> 32 ), uint32_t( ul ) }, uHeight, uMaxWidth, uMaxHeight );
+        const mygs_follow::Size size = mygs_follow::window_for( { uint32_t( ul >> 32 ), uint32_t( ul ) }, uHeight, uMaxWidth, uMaxHeight );
         if ( !size.width )
             return std::nullopt;
         return std::pair{ size.width, size.height };
@@ -2176,11 +2176,11 @@ namespace gamescope
         if ( g_bFullscreen || !m_bVisible || !m_Planes[0].IsFloating() || m_oFollowSize )
             return true;
         auto [uMaxWidth, uMaxHeight] = m_Planes[0].OutputSize();
-        const ags_follow::Size size = ags_follow::window_for( { uWidth, uHeight }, g_nOutputHeight, uMaxWidth, uMaxHeight );
+        const mygs_follow::Size size = mygs_follow::window_for( { uWidth, uHeight }, g_nOutputHeight, uMaxWidth, uMaxHeight );
         if ( size.width && ( size.width != g_nOutputWidth || size.height != g_nOutputHeight ) )
         {
-            xdg_log.debugf( "AGS follow: window %ux%u -> %ux%u", g_nOutputWidth, g_nOutputHeight, size.width, size.height );
-            ags_remote::SetWindowSize( g_nOutputWidth, g_nOutputHeight, size.width, size.height );
+            xdg_log.debugf( "MyGS follow: window %ux%u -> %ux%u", g_nOutputWidth, g_nOutputHeight, size.width, size.height );
+            mygs_remote::SetWindowSize( g_nOutputWidth, g_nOutputHeight, size.width, size.height );
             m_Planes[0].RequestDecorCommit();
             force_repaint();
         }
@@ -2189,7 +2189,7 @@ namespace gamescope
 
     void CWaylandConnector::SetTitle( std::shared_ptr<std::string> pAppTitle )
     {
-        std::string szTitle = pAppTitle ? *pAppTitle : ags_identity::title();
+        std::string szTitle = pAppTitle ? *pAppTitle : mygs_identity::title();
         if ( g_bGrabbed )
             szTitle += " (grabbed)";
         m_Planes[0].SetTitle( szTitle );
@@ -2590,7 +2590,7 @@ namespace gamescope
         // Unmapping resets the toplevel, so restore it before the next initial commit.
         if ( m_bToplevelStateReset && m_pFrame )
         {
-            libdecor_frame_set_app_id( m_pFrame, ags_identity::app_id().c_str() );
+            libdecor_frame_set_app_id( m_pFrame, mygs_identity::app_id().c_str() );
             // libdecor skips a title it already sent.
             xdg_toplevel_set_title( GetXdgToplevel(), libdecor_frame_get_title( m_pFrame ) );
             m_bToplevelStateReset = false;
@@ -2601,7 +2601,7 @@ namespace gamescope
     {
         m_pFrame = libdecor_decorate( m_pBackend->GetLibDecor(), m_pSurface, &s_LibDecorFrameInterface, this );
         libdecor_frame_set_title( m_pFrame, m_szTitle.c_str() );
-        libdecor_frame_set_app_id( m_pFrame, ags_identity::app_id().c_str() );
+        libdecor_frame_set_app_id( m_pFrame, mygs_identity::app_id().c_str() );
         libdecor_frame_map( m_pFrame );
         libdecor_frame_set_visibility( m_pFrame, !g_bBorderlessOutputWindow );
         // The new toplevel maps with its first configure; no buffer until then.
@@ -2702,7 +2702,7 @@ namespace gamescope
         {
             // TODO(strategy): We should pick the largest refresh rate.
             xdg_log.infof( "Changed refresh to: %.3fhz", ConvertmHzToHz( (float) nLargestRefreshRateMhz ) );
-            ags_remote::SetWindowRefresh( g_nOutputRefresh, nLargestRefreshRateMhz );
+            mygs_remote::SetWindowRefresh( g_nOutputRefresh, nLargestRefreshRateMhz );
         }
     }
 
@@ -2759,8 +2759,8 @@ namespace gamescope
                 uHeight = oContent->second;
             }
         }
-        // AGS_REMOTE owns the output: the window's size is kept for when it ends.
-        ags_remote::SetWindowSize( g_nOutputWidth, g_nOutputHeight, uWidth, uHeight );
+        // MYGS_REMOTE owns the output: the window's size is kept for when it ends.
+        mygs_remote::SetWindowSize( g_nOutputWidth, g_nOutputHeight, uWidth, uHeight );
 
         m_bUnmappedAwaitingConfigure = false;
 
@@ -2795,7 +2795,7 @@ namespace gamescope
             if ( nRefresh && nRefresh != g_nOutputRefresh )
             {
                 xdg_log.infof( "Changed refresh to: %.3fhz", ConvertmHzToHz( (float) nRefresh ) );
-                ags_remote::SetWindowRefresh( g_nOutputRefresh, nRefresh );
+                mygs_remote::SetWindowRefresh( g_nOutputRefresh, nRefresh );
             }
 
             m_pConnector->SetHostCompositorIsCurrentlyVRR( false );
@@ -2951,7 +2951,7 @@ namespace gamescope
         if ( s_uGlobalFractionalScale != uScale )
         {
             if ( m_bHasRecievedScale )
-                ags_remote::ScaleWindowSize( g_nOutputWidth, g_nOutputHeight, uScale, m_uFractionalScale );
+                mygs_remote::ScaleWindowSize( g_nOutputWidth, g_nOutputHeight, uScale, m_uFractionalScale );
 
             s_uGlobalFractionalScale = uScale;
             bDirty = true;
@@ -3121,7 +3121,7 @@ namespace gamescope
     void CWaylandBackend::DecidePresentation()
     {
         const std::vector<dev_t> vulkanDevices = vulkan_dev_ids();
-        const ags_dmabuf::Decision decision = ags_dmabuf::decide( getenv( "AGS_STREAMSCOPE_CROSS_GPU" ), m_DmabufFeedback.mainDevice, vulkanDevices );
+        const mygs_dmabuf::Decision decision = mygs_dmabuf::decide( getenv( "MYGS_STREAMSCOPE_CROSS_GPU" ), m_DmabufFeedback.mainDevice, vulkanDevices );
         m_bCrossGpu = decision.bCrossGpu;
         auto devName = []( std::optional<dev_t> oDev ) { return oDev ? std::to_string( major( *oDev ) ) + ":" + std::to_string( minor( *oDev ) ) : std::string( "none" ); };
         xdg_log.infof( "Presentation: %s, because %s (host main device %s, Vulkan device %s, linux-dmabuf v%u)",
@@ -3134,11 +3134,11 @@ namespace gamescope
             xdg_log.warnf( "The host compositor's main device lists no LINEAR 8-bit format; presenting LINEAR anyway" );
         if ( m_bCrossGpu )
         {
-            const ags_cross_gpu::Switches &sw = ags_cross_gpu::switches();
+            const mygs_cross_gpu::Switches &sw = mygs_cross_gpu::switches();
             xdg_log.infof( "Cross-GPU switches: copy %s, queue %s, composite %s, sync %s, stats %s",
                 sw.bCopy ? "on" : "off", sw.bTransferQueue ? "transfer" : "general",
-                sw.eComposite == ags_cross_gpu::CompositeTarget::LinearHost ? "linear" : "device",
-                sw.eSync == ags_cross_gpu::Sync::Auto ? "auto" : sw.eSync == ags_cross_gpu::Sync::Thread ? "thread" : "block",
+                sw.eComposite == mygs_cross_gpu::CompositeTarget::LinearHost ? "linear" : "device",
+                sw.eSync == mygs_cross_gpu::Sync::Auto ? "auto" : sw.eSync == mygs_cross_gpu::Sync::Thread ? "thread" : "block",
                 sw.bStats ? "on" : "off" );
         }
     }
@@ -3703,13 +3703,13 @@ namespace gamescope
             m_DmabufFeedback.table.clear();
             return;
         }
-        m_DmabufFeedback.table = ags_dmabuf::parse_table( pTable, uSize );
+        m_DmabufFeedback.table = mygs_dmabuf::parse_table( pTable, uSize );
         munmap( pTable, uSize );
     }
 
     void CWaylandBackend::Wayland_DmabufFeedback_MainDevice( zwp_linux_dmabuf_feedback_v1 *pFeedback, wl_array *pDevice )
     {
-        m_DmabufFeedback.mainDevice = ags_dmabuf::read_dev( pDevice->data, pDevice->size );
+        m_DmabufFeedback.mainDevice = mygs_dmabuf::read_dev( pDevice->data, pDevice->size );
     }
 
     void CWaylandBackend::Wayland_DmabufFeedback_TrancheDone( zwp_linux_dmabuf_feedback_v1 *pFeedback )
@@ -3719,7 +3719,7 @@ namespace gamescope
 
     void CWaylandBackend::Wayland_DmabufFeedback_TrancheTargetDevice( zwp_linux_dmabuf_feedback_v1 *pFeedback, wl_array *pDevice )
     {
-        m_DmabufFeedback.trancheDevice = ags_dmabuf::read_dev( pDevice->data, pDevice->size );
+        m_DmabufFeedback.trancheDevice = mygs_dmabuf::read_dev( pDevice->data, pDevice->size );
     }
 
     void CWaylandBackend::Wayland_DmabufFeedback_TrancheFormats( zwp_linux_dmabuf_feedback_v1 *pFeedback, wl_array *pIndices )

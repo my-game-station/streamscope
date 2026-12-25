@@ -272,11 +272,11 @@ namespace gamescope
         virtual void SetIcon( std::shared_ptr<std::vector<uint32_t>> uIconPixels ) = 0;
         virtual void SetSelection( std::shared_ptr<std::string> szContents, GamescopeSelection eSelection ) = 0;
 
-        // AGS_STREAMSCOPE_FOLLOW_WINDOW: a windowed host window of this X window size (0x0 means
+        // MYGS_STREAMSCOPE_FOLLOW_WINDOW: a windowed host window of this X window size (0x0 means
         // fullscreen). Called every frame. Returns false when the backend cannot follow.
         virtual bool SetFollowWindow( uint32_t uWidth, uint32_t uHeight ) { return false; }
 
-        // AGS_STREAMSCOPE=1: the picture is composed at this size (the game's drawn shape, or the
+        // MYGS_STREAMSCOPE=1: the picture is composed at this size (the game's drawn shape, or the
         // screen); a floating host window takes its shape. Returns false when the backend cannot follow.
         virtual bool SetFollowContent( uint32_t uWidth, uint32_t uHeight ) { return false; }
 
@@ -298,8 +298,8 @@ namespace gamescope
         virtual ~IBackendPlane() = default;
     };
 
-#if AGS_TEST_HOOKS
-    void AgsLogHeldReleasePoints();
+#if MYGS_TEST_HOOKS
+    void MygsLogHeldReleasePoints();
 #endif
     class CBaseBackendFb;
     class CBaseBackendFb : public IBackendFb

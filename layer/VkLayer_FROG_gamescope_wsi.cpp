@@ -567,7 +567,7 @@ namespace GamescopeWSILayer {
   };
   static vkroots::ObjectMap<VkInstance, GamescopeInstanceData> gamescopeInstances;
 
-  // AGS: whether a child window's geometry lets it flip in place of its toplevel. The old
+  // MyGS: whether a child window's geometry lets it flip in place of its toplevel. The old
   // rule allows a child within 2 px of the toplevel (Halo Infinite's 1280x802). Gamescope
   // also resizes a fullscreen game's toplevel to the root, and Wine without its fullscreen
   // hack keeps the Vulkan child at the game's mode at 0,0; that child (no larger than the
@@ -592,7 +592,7 @@ namespace GamescopeWSILayer {
 
     xcb_connection_t* connection;
     xcb_window_t window;
-    xcb_window_t contentWindow = XCB_NONE; // AGS: where bypassed content shows, set by canBypassXWayland
+    xcb_window_t contentWindow = XCB_NONE; // MyGS: where bypassed content shows, set by canBypassXWayland
     std::optional<xcb_window_t> ownToplevel;
     std::chrono::steady_clock::time_point ownToplevelCheckedAt{};
     GamescopeLayerClient::Flags flags;
@@ -636,9 +636,9 @@ namespace GamescopeWSILayer {
       // an HDR colorspace always bypasses. Wine also detaches while a
       // toplevel is transiently unmapped and refusing there wedges games
       // polling for HDR formats.
-      // AGS: Gamescope never shows Wine's offscreen window, and with HDR output Wine's GDI blit
+      // MyGS: Gamescope never shows Wine's offscreen window, and with HDR output Wine's GDI blit
       // onto the real toplevel stays black or stalls (an SDR swapchain) or drops HDR. So bypass it and put the
-      // content on the game's own toplevel (contentWindow). AGS_WSI_OFFSCREEN_TOPLEVEL=0 restores
+      // content on the game's own toplevel (contentWindow). MYGS_WSI_OFFSCREEN_TOPLEVEL=0 restores
       // upstream: SDR falls back to Xwayland, HDR bypasses onto the hidden window.
       bool offscreen = false;
       {
@@ -654,7 +654,7 @@ namespace GamescopeWSILayer {
       }
       contentWindow = window;
       if (offscreen) {
-        static const bool s_toplevel = [] { const char *v = getenv("AGS_WSI_OFFSCREEN_TOPLEVEL"); return !v || strcmp(v, "0"); }();
+        static const bool s_toplevel = [] { const char *v = getenv("MYGS_WSI_OFFSCREEN_TOPLEVEL"); return !v || strcmp(v, "0"); }();
         // With SDR output the Xwayland path carries the picture; the stream of an SDR output
         // with bypassed offscreen content came out black (Rayman Legends Retold).
         if (s_toplevel && (hdrOutput || hdrColorspace)) {
@@ -720,7 +720,7 @@ namespace GamescopeWSILayer {
       if (*toplevelWindow != window &&
           (toplevelRect->extent.width > 1 || toplevelRect->extent.height > 1)) {
         bool allowed = childGeometryAllowsFlip(*rect, toplevelRect->extent, std::nullopt);
-        // AGS: the relaxed rule needs the toplevel at the root's size. Ask the server only
+        // MyGS: the relaxed rule needs the toplevel at the root's size. Ask the server only
         // when the old rule fails and the geometry could pass (the toplevel taken as root),
         // reading the root live (output modes resize it) alongside the tree queries.
         if (!allowed && childGeometryAllowsFlip(*rect, toplevelRect->extent, toplevelRect->extent)) {
@@ -763,7 +763,7 @@ namespace GamescopeWSILayer {
     VkExtent2D extent;
     uint32_t serverId = 0;
     bool isHdrColorspace = false;
-    // AGS: the X window whose content this swapchain replaces. Normally the surface's window;
+    // MyGS: the X window whose content this swapchain replaces. Normally the surface's window;
     // for an HDR swapchain on a Wine offscreen client window, the game's own toplevel.
     xcb_window_t contentWindow = XCB_NONE;
     std::unique_ptr<std::atomic<bool>> retired = std::make_unique<std::atomic<bool>>(false);
@@ -1558,7 +1558,7 @@ namespace GamescopeWSILayer {
       const VkAllocationCallbacks*     pAllocator) {
       if (auto state = gamescopeSwapchains.find(swapchain)) {
         gamescope_swapchain_destroy(state->object);
-        // AGS: sent now, not with the client's next request: the compositor hands this
+        // MyGS: sent now, not with the client's next request: the compositor hands this
         // swapchain's images back on it, and the driver below waits for them.
         wl_display_flush(state->display);
         wl_event_queue_destroy(state->eventQueue);
@@ -1599,7 +1599,7 @@ namespace GamescopeWSILayer {
                                   pCreateInfo->imageColorSpace == VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT;
       const bool canBypass = gamescopeSurface->canBypassXWayland(hdrColorspace);
 
-      // AGS: canBypassXWayland chose the window the content replaces (the game's toplevel for
+      // MyGS: canBypassXWayland chose the window the content replaces (the game's toplevel for
       // a Wine offscreen client window).
       xcb_window_t contentWindow = gamescopeSurface->contentWindow ? gamescopeSurface->contentWindow : gamescopeSurface->window;
       if (canBypass && contentWindow != gamescopeSurface->window)
@@ -2118,7 +2118,7 @@ namespace GamescopeWSILayer {
           auto gamescopeSurface = gamescopeSurfaces.find(gamescopeSwapchain->surface);
           if (gamescopeSwapchain->isWayland || gamescopeSwapchain->isBypassingXWayland) {
             if (!gamescopeSwapchain->isWayland) {
-              // AGS: the surface's current content window, as Wine can move the window between
+              // MyGS: the surface's current content window, as Wine can move the window between
               // its toplevel and an offscreen parent while the swapchain lives.
               xcb_window_t content = gamescopeSurface->contentWindow ? gamescopeSurface->contentWindow : gamescopeSwapchain->contentWindow;
               gamescope_swapchain_override_window_content(gamescopeSwapchain->object, gamescopeSwapchain->serverId, content ? content : gamescopeSurface->window);

@@ -107,10 +107,10 @@ public:
 
 	bool IsConstrained() const { return m_bConstrained; }
 
-	// AGS: the current image for a receiver that draws the cursor (empty when too large).
-	const std::vector<uint32_t> &agsPixels() const { return m_agsPixels; }
-	int agsWidth() const { return m_agsWidth; }
-	int agsHeight() const { return m_agsHeight; }
+	// MyGS: the current image for a receiver that draws the cursor (empty when too large).
+	const std::vector<uint32_t> &mygsPixels() const { return m_mygsPixels; }
+	int mygsWidth() const { return m_mygsWidth; }
+	int mygsHeight() const { return m_mygsHeight; }
 	int hotspotX() const { return m_hotspotX; }
 	int hotspotY() const { return m_hotspotY; }
 private:
@@ -128,8 +128,8 @@ private:
 	uint64_t m_ulLastConnectorId = 0;
 	uint64_t m_ulImageSerial = 0;
 	uint64_t m_ulClientCursorSerial = 0;
-	std::vector<uint32_t> m_agsPixels;
-	int m_agsWidth = 0, m_agsHeight = 0;
+	std::vector<uint32_t> m_mygsPixels;
+	int m_mygsWidth = 0, m_mygsHeight = 0;
 	bool m_imageEmpty;
 
 	xwayland_ctx_t *m_ctx;

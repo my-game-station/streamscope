@@ -1,4 +1,4 @@
-#include "ags_ready.hpp"
+#include "mygs_ready.hpp"
 #include "Script/Script.h"
 
 #include <X11/Xlib.h>
@@ -27,8 +27,8 @@
 #include <cerrno>
 
 #include "main.hpp"
-#include "ags_cursor.hpp"
-#include "ags_remote.hpp"
+#include "mygs_cursor.hpp"
+#include "mygs_remote.hpp"
 #include "steamcompmgr.hpp"
 #include "rendervulkan.hpp"
 #include "wlserver.hpp"
@@ -718,9 +718,9 @@ char **g_argv;
 
 extern char **environ;
 
-// AGS: MyGS's host runs with a hard core limit of 0 (it guards Steam credentials), so a crash
+// MyGS: MyGS's host runs with a hard core limit of 0 (it guards Steam credentials), so a crash
 // leaves no core dump. Print the crashing thread and its stack to stderr (streamscope.log).
-static void ags_crash_handler( int nSignal )
+static void mygs_crash_handler( int nSignal )
 {
 	char szName[16] = {};
 	pthread_getname_np( pthread_self(), szName, sizeof( szName ) );
@@ -738,19 +738,19 @@ static void ags_crash_handler( int nSignal )
 
 int main(int argc, char **argv)
 {
-    if (argc == 2 && strcmp(argv[1], "--ags-probe-hdr10") == 0) {
-        puts("ags-pipewire-p010-pq-v1");
+    if (argc == 2 && strcmp(argv[1], "--mygs-probe-hdr10") == 0) {
+        puts("mygs-pipewire-p010-pq-v1");
         return 0;
     }
-	if (argc == 2 && strcmp(argv[1], "--ags-probe-ready-events") == 0) {
-		puts("ags-ready-events-v1");
+	if (argc == 2 && strcmp(argv[1], "--mygs-probe-ready-events") == 0) {
+		puts("mygs-ready-events-v1");
 		return 0;
 	}
-	ags_ready::init();
+	mygs_ready::init();
 	g_argc = argc;
 	g_argv = argv;
 
-	ags_cursor::Init();
+	mygs_cursor::Init();
 
 	// Force disable this horrible broken layer.
 	setenv("DISABLE_LAYER_AMD_SWITCHABLE_GRAPHICS_1", "1", 1);
@@ -939,7 +939,7 @@ int main(int argc, char **argv)
 		void *pFrame = nullptr;
 		backtrace( &pFrame, 1 );
 		for ( int nSignal : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT } )
-			signal( nSignal, ags_crash_handler );
+			signal( nSignal, mygs_crash_handler );
 	}
 
 	if ( gpuvis_trace_init() != -1 )
@@ -1112,7 +1112,7 @@ int main(int argc, char **argv)
 	gamescope_xwayland_server_t *base_server = wlserver_get_xwayland_server(0);
 
 	setenv("DISPLAY", base_server->get_nested_display_name(), 1);
-	fprintf( stderr, "AGS_OUTPUT_MODE_ACK=1\n" );
+	fprintf( stderr, "MYGS_OUTPUT_MODE_ACK=1\n" );
 	if ( g_bExposeWayland )
 		setenv("XDG_SESSION_TYPE", "wayland", 1);
 	else
@@ -1133,15 +1133,15 @@ int main(int argc, char **argv)
 		setenv("STEAM_GAME_DISPLAY_0", base_server->get_nested_display_name(), 1);
 	}
 	setenv("GAMESCOPE_WAYLAND_DISPLAY", wlserver_get_wl_display_name(), 1);
-	// AGS_STREAMSCOPE_WAYLAND_GAMES=1: the game reaches Streamscope's own Wayland socket (Wine's
+	// MYGS_STREAMSCOPE_WAYLAND_GAMES=1: the game reaches Streamscope's own Wayland socket (Wine's
 	// Wayland driver), like --expose-wayland but keeping XDG_SESSION_TYPE=x11 and the rest.
-	const char *pszWaylandGames = getenv( "AGS_STREAMSCOPE_WAYLAND_GAMES" );
+	const char *pszWaylandGames = getenv( "MYGS_STREAMSCOPE_WAYLAND_GAMES" );
 	if ( g_bExposeWayland || ( pszWaylandGames && strcmp( pszWaylandGames, "1" ) == 0 ) )
 		setenv("WAYLAND_DISPLAY", wlserver_get_wl_display_name(), 1);
 
 #if HAVE_PIPEWIRE
-	// AGS_CAPTURE_ON_DEMAND=1 (local play): no capture node until AGS_REMOTE asks for one.
-	if ( !ags_remote::capture_on_demand() && !init_pipewire() )
+	// MYGS_CAPTURE_ON_DEMAND=1 (local play): no capture node until MYGS_REMOTE asks for one.
+	if ( !mygs_remote::capture_on_demand() && !init_pipewire() )
 	{
 		fprintf( stderr, "Warning: failed to setup PipeWire, screen capture won't be available\n" );
 	}
@@ -1163,14 +1163,14 @@ int main(int argc, char **argv)
 
 	gamescope::Process::KillAllChildren( getpid(), SIGTERM );
 
-	const char *pszAgs = getenv( "AGS_STREAMSCOPE" );
-	if ( !pszAgs || strcmp( pszAgs, "1" ) )
+	const char *pszMygs = getenv( "MYGS_STREAMSCOPE" );
+	if ( !pszMygs || strcmp( pszMygs, "1" ) )
 	{
 		gamescope::Process::WaitForAllChildren();
 		return 0;
 	}
 
-	// AGS closes the game (graceful, then forced). Nothing answers the desktop's pings
+	// MyGS closes the game (graceful, then forced). Nothing answers the desktop's pings
 	// while we wait here, so a slow Wine exit would show "not responding": give it a second, then go.
 	for ( int nSleeps = 0; nSleeps < 100; )
 	{
@@ -1183,7 +1183,7 @@ int main(int argc, char **argv)
 			nSleeps++;
 		}
 	}
-	fprintf( stderr, "streamscope: children still running at exit, AGS closes them\n" );
+	fprintf( stderr, "streamscope: children still running at exit, MyGS closes them\n" );
 }
 
 static void steamCompMgrThreadRun(int argc, char **argv)

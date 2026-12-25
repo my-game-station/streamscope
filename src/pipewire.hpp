@@ -12,7 +12,7 @@ struct pipewire_state {
 	struct pw_context *context;
 	struct pw_core *core;
 	std::atomic<bool> running;
-	// AGS_REMOTE: the compositor thread, not the PipeWire thread, destroys the objects.
+	// MYGS_REMOTE: the compositor thread, not the PipeWire thread, destroys the objects.
 	bool owner_destroys;
 
 	struct pw_stream *stream;
@@ -57,25 +57,25 @@ struct pipewire_buffer {
 	// We pass the buffer to the steamcompmgr thread for copying. This is set
 	// to true if the buffer is currently owned by the steamcompmgr thread.
 	bool copying;
-	// AGS: CLOCK_MONOTONIC boundaries, carried unchanged across thread handoff.
+	// MyGS: CLOCK_MONOTONIC boundaries, carried unchanged across thread handoff.
 	uint64_t capture_started_ns = 0;
 	uint64_t capture_completed_ns = 0;
 	uint64_t content_commit_id = 0;
-	// AGS: arrival of the game commit first exported in this frame, else 0 (never stale).
+	// MyGS: arrival of the game commit first exported in this frame, else 0 (never stale).
 	uint64_t content_arrival_ns = 0;
 	uint64_t content_ready_ns = 0;
 	uint64_t content_latched_ns = 0;
 	uint64_t content_desired_present_ns = 0;
-	// AGS: the focused game layer of a P010 capture is HDR, not SDR mapped to PQ.
+	// MyGS: the focused game layer of a P010 capture is HDR, not SDR mapped to PQ.
 	bool source_hdr = false;
 
 };
 
-// AGS: spa_meta_header.flags bit on P010 buffers. Set: HDR game. Clear: SDR game.
-#define AGS_META_HEADER_FLAG_SOURCE_HDR (1u << 16)
-#define AGS_SEQ_SOURCE_HDR (1ull << 62)
+// MyGS: spa_meta_header.flags bit on P010 buffers. Set: HDR game. Clear: SDR game.
+#define MYGS_META_HEADER_FLAG_SOURCE_HDR (1u << 16)
+#define MYGS_SEQ_SOURCE_HDR (1ull << 62)
 
-// remote: an AGS_REMOTE PipeWire socket; connecting waits at most 2 s and stop_pipewire tears it down.
+// remote: an MYGS_REMOTE PipeWire socket; connecting waits at most 2 s and stop_pipewire tears it down.
 bool init_pipewire(const char *remote = nullptr);
 // From the compositor thread: stop the PipeWire thread and release every object and buffer.
 bool stop_pipewire(void);
@@ -88,7 +88,7 @@ uint64_t pipewire_capture_generation();
 void pipewire_destroy_buffer(struct pipewire_buffer *buffer);
 void push_pipewire_buffer(struct pipewire_buffer *buffer);
 void nudge_pipewire(void);
-// AGS: the compositor changed the output size: the PipeWire thread renegotiates at once.
+// MyGS: the compositor changed the output size: the PipeWire thread renegotiates at once.
 // Zero means no stream at request time. Only the same live node can settle a ticket.
 uint64_t pipewire_output_changed(void);
 bool pipewire_output_settled(uint64_t ticket);

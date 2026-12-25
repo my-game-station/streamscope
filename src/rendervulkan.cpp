@@ -36,7 +36,7 @@
 #include "main.hpp"
 #include "steamcompmgr.hpp"
 #include "log.hpp"
-#include "ags_cross_gpu.hpp"
+#include "mygs_cross_gpu.hpp"
 #include "Utils/Process.h"
 
 #include "cs_composite_blit.h"
@@ -526,7 +526,7 @@ bool CVulkanDevice::createDevice()
 	// Same GPU or another one: decides the queues below.
 	GetBackend()->DecidePresentation();
 	const bool bCrossGpu = GetBackend()->PresentsToOtherGpu();
-	if ( bCrossGpu && ags_cross_gpu::switches().bTransferQueue )
+	if ( bCrossGpu && mygs_cross_gpu::switches().bTransferQueue )
 	{
 		uint32_t uFamilyCount = 0;
 		vk.GetPhysicalDeviceQueueFamilyProperties( physDev(), &uFamilyCount, nullptr );
@@ -535,7 +535,7 @@ bool CVulkanDevice::createDevice()
 		std::vector<uint32_t> flags;
 		for ( const VkQueueFamilyProperties &family : families )
 			flags.push_back( family.queueFlags );
-		if ( std::optional<uint32_t> oFamily = ags_cross_gpu::pick_transfer_family( flags ) )
+		if ( std::optional<uint32_t> oFamily = mygs_cross_gpu::pick_transfer_family( flags ) )
 			m_copyQueueFamily = *oFamily;
 	}
 
@@ -3586,13 +3586,13 @@ static bool vulkan_make_output_images( VulkanOutput_t *pOutput )
 	// Another GPU reads what we present: a ring of linear images in host memory, which that
 	// GPU reads without a migration. Composites go to device memory and are copied into the
 	// ring (default), or the shaders write linear host images that are presented directly
-	// (AGS_STREAMSCOPE_CROSS_GPU_COMPOSITE=linear, when the device can).
+	// (MYGS_STREAMSCOPE_CROSS_GPU_COMPOSITE=linear, when the device can).
 	const bool bCrossGpu = GetBackend()->PresentsToOtherGpu();
 	pOutput->presentImages.clear();
 	pOutput->copyImages.clear();
 	if ( bCrossGpu )
 	{
-		const bool bLinearOutput = ags_cross_gpu::switches().eComposite == ags_cross_gpu::CompositeTarget::LinearHost &&
+		const bool bLinearOutput = mygs_cross_gpu::switches().eComposite == mygs_cross_gpu::CompositeTarget::LinearHost &&
 			vulkan_linear_export_supported( pOutput->uOutputFormat, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT );
 		if ( bLinearOutput )
 			outputImageflags.bMappable = outputImageflags.bLinear = true;
@@ -3669,7 +3669,7 @@ static bool vulkan_make_output_images( VulkanOutput_t *pOutput )
 		// Same size per pixel: the ring images double as the copy images, shown through a second buffer.
 		const uint32_t uCopyFormat = GetBackend()->GetCrossGpuCopyFormat();
 		pOutput->uCrossGpuCopyFormat = uDRMFormat;
-		bool bShared = ags_cross_gpu::share_ring( ags_cross_gpu::switches().bSharedRing, uCopyFormat != DRM_FORMAT_INVALID,
+		bool bShared = mygs_cross_gpu::share_ring( mygs_cross_gpu::switches().bSharedRing, uCopyFormat != DRM_FORMAT_INVALID,
 			uCopyFormat != uDRMFormat, DRMFormatGetBPP( uDRMFormat ) == 4 && DRMFormatGetBPP( uCopyFormat ) == 4 );
 		for ( auto &pImage : pOutput->presentImages )
 		{
@@ -3678,7 +3678,7 @@ static bool vulkan_make_output_images( VulkanOutput_t *pOutput )
 			wlr_dmabuf_attributes attrs = pImage->dmabuf(); // the fb dups the fds
 			attrs.format = uCopyFormat;
 			// shortcut: across GPUs the host import happens at the first commit, so a host that refuses the
-			// copy format is not caught here; AGS_STREAMSCOPE_CROSS_GPU_SHARED_RING=0 is the way back.
+			// copy format is not caught here; MYGS_STREAMSCOPE_CROSS_GPU_SHARED_RING=0 is the way back.
 			pImage->SetCopyBackendFb( GetBackend()->ImportDmabufToBackend( &attrs ) );
 		}
 		if ( bShared )
@@ -4447,10 +4447,10 @@ std::optional<uint64_t> vulkan_screenshot( const struct FrameInfo_t *frameInfo, 
 		    layer.scale.x == 1.0f && layer.scale.y == 1.0f && layer.offset.x == 0.0f && layer.offset.y == 0.0f &&
 		    layer.tex->width() == currentOutputWidth && layer.tex->height() == currentOutputHeight;
 	}
-	// AGS: the SDR capture blit of one opaque 8-bit game surface (sampled through its sRGB view) at output size
+	// MyGS: the SDR capture blit of one opaque 8-bit game surface (sampled through its sRGB view) at output size
 	// reproduces its codes exactly (screenshot LUT, gamma 2.2 out), so copy it instead.
-	// Measured 5.6 -> 3.0 ms GPU at 1080p on an Intel RPL-S iGPU. AGS_CAPTURE_DIRECT_COPY=0 blits.
-	static const bool s_bDirectCopyEnabled = [] { const char *v = getenv("AGS_CAPTURE_DIRECT_COPY"); return !v || strcmp(v, "0"); }();
+	// Measured 5.6 -> 3.0 ms GPU at 1080p on an Intel RPL-S iGPU. MYGS_CAPTURE_DIRECT_COPY=0 blits.
+	static const bool s_bDirectCopyEnabled = [] { const char *v = getenv("MYGS_CAPTURE_DIRECT_COPY"); return !v || strcmp(v, "0"); }();
 	bool directCopy = false;
 	if (bAllowDirectCopy && s_bDirectCopyEnabled && !pP010Out && frameInfo->layers.count() == 1 &&
 	    frameInfo->applyOutputColorMgmt && outputTF == EOTF_Gamma22 && !g_uCompositeDebug) {
@@ -5153,7 +5153,7 @@ struct wlr_renderer *vulkan_renderer_create( void )
 	return &renderer->base;
 }
 
-gamescope::OwningRc<CVulkanTexture> vulkan_create_texture_from_wlr_buffer( struct wlr_buffer *buf, gamescope::OwningRc<gamescope::IBackendFb> pBackendFb, const ags_wine_wayland::Box *pSource )
+gamescope::OwningRc<CVulkanTexture> vulkan_create_texture_from_wlr_buffer( struct wlr_buffer *buf, gamescope::OwningRc<gamescope::IBackendFb> pBackendFb, const mygs_wine_wayland::Box *pSource )
 {
 
 	struct wlr_dmabuf_attributes dmabuf = {0};
@@ -5283,7 +5283,7 @@ uint32_t vulkan_cross_gpu_copy_format()
 	return g_output.uCrossGpuCopyFormat;
 }
 
-// AGS: the proprietary NVIDIA driver waits in vkDestroySwapchainKHR on a Wine Wayland surface with
+// MyGS: the proprietary NVIDIA driver waits in vkDestroySwapchainKHR on a Wine Wayland surface with
 // explicit sync and never returns when a game recreates its swapchain at start (a game started
 // from a phone streamed one frame). Without the syncobj global it syncs itself, at no measured cost.
 bool vulkan_device_is_nvidia()

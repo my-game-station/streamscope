@@ -1,6 +1,6 @@
-#include "ags_identity.hpp"
-#include "ags_ready.hpp"
-#include "ags_wine_wayland.hpp"
+#include "mygs_identity.hpp"
+#include "mygs_ready.hpp"
+#include "mygs_wine_wayland.hpp"
 #include <cinttypes>
 #include <xkbcommon/xkbcommon-keysyms.h>
 #define _GNU_SOURCE 1
@@ -188,7 +188,7 @@ ResListEntry_t PrepareCommit( struct wlr_surface *surf, struct wlr_buffer *buf )
 	newEntry.arrival_ns = get_time_in_nanos();
 	struct wlr_fbox source;
 	wlr_surface_get_buffer_source_box( surf, &source );
-	newEntry.sourcePixels = ags_wine_wayland::source_pixels( source.x, source.y, source.width, source.height, buf->width, buf->height );
+	newEntry.sourcePixels = mygs_wine_wayland::source_pixels( source.x, source.y, source.width, source.height, buf->width, buf->height );
 	newEntry.root = wlr_surface_get_root_surface( surf );
 	newEntry.surfSerial = wl_surf->ulSerial;
 	if ( wlserver_wl_surface_info *pRoot = get_wl_surface_info( newEntry.root ) )
@@ -380,9 +380,9 @@ void xwayland_surface_commit(struct wlr_surface *wlr_surface) {
 	}
 	else if ( auto *pOwner = wlserver_subsurface_owner( wlr_surface ) )
 	{
-		// AGS: Wine draws a game's GL or Vulkan frames into a subsurface of its toplevel. One of
+		// MyGS: Wine draws a game's GL or Vulkan frames into a subsurface of its toplevel. One of
 		// them is the window's content; steamcompmgr paints the others as layers of the window.
-		auto candidate = []( struct wlr_surface *pSurface ) -> ags_wine_wayland::Candidate
+		auto candidate = []( struct wlr_surface *pSurface ) -> mygs_wine_wayland::Candidate
 		{
 			wlserver_wl_surface_info *pInfo = get_wl_surface_info( pSurface );
 			// Not oCurrentPresentMode: PrepareCommit has already cleared it for this commit.
@@ -391,7 +391,7 @@ void xwayland_surface_commit(struct wlr_surface *wlr_surface) {
 		struct wlr_surface *pContent = pOwner->override_surface;
 		// An unmapped toplevel shows nothing, so its subsurfaces cannot take the content back.
 		if ( pContent != wlr_surface && wlr_surface_get_root_surface( wlr_surface )->mapped &&
-			ags_wine_wayland::takes_content( candidate( wlr_surface ), pContent != nullptr, pContent ? candidate( pContent ) : ags_wine_wayland::Candidate{} ) )
+			mygs_wine_wayland::takes_content( candidate( wlr_surface ), pContent != nullptr, pContent ? candidate( pContent ) : mygs_wine_wayland::Candidate{} ) )
 		{
 			wl_log.infof( "Content surface of window %u: %dx%d subsurface, buffer %dx%d", pOwner->win ? pOwner->win->xdg().id : 0,
 				wlr_surface->current.width, wlr_surface->current.height, wlr_surface->current.buffer_width, wlr_surface->current.buffer_height );
@@ -401,7 +401,7 @@ void xwayland_surface_commit(struct wlr_surface *wlr_surface) {
 			pContent = wlr_surface;
 		}
 
-#if AGS_TEST_HOOKS
+#if MYGS_TEST_HOOKS
 		else if ( pContent != wlr_surface )
 		{
 			// Each refused candidate once: a game drawing to a refused surface shows as a black stream.
@@ -411,7 +411,7 @@ void xwayland_surface_commit(struct wlr_surface *wlr_surface) {
 			if ( pInfo && pInfo->ulLoggedRefusal != ulKey )
 			{
 				pInfo->ulLoggedRefusal = ulKey;
-				auto content = pContent ? candidate( pContent ) : ags_wine_wayland::Candidate{};
+				auto content = pContent ? candidate( pContent ) : mygs_wine_wayland::Candidate{};
 				wl_log.infof( "Window %u: subsurface %p %dx%d swapchain %" PRIu64 " is not the content (%p %dx%d swapchain %" PRIu64 ", toplevel %s)",
 					pOwner->win ? pOwner->win->xdg().id : 0, (void *)wlr_surface, refused.nWidth, refused.nHeight, refused.ulSwapchain,
 					(void *)pContent, content.nWidth, content.nHeight, content.ulSwapchain,
@@ -873,7 +873,7 @@ static void handle_wl_surface_destroy( struct wl_listener *l, void *data )
 
 	wlserver_drag_anchor_forget( surf->wlr );
 
-	// AGS: a native surface's commits and tree buffer go now, whichever window holds them, so
+	// MyGS: a native surface's commits and tree buffer go now, whichever window holds them, so
 	// none outlives it (a held release point stalls the client) or is taken for a new surface.
 	if ( !surf->x11_surface && !wlserver_is_xwayland_client( wl_resource_get_client( surf->wlr->resource ) ) )
 	{
@@ -1186,7 +1186,7 @@ static void gamescope_swapchain_destroy_co( struct wl_resource *resource )
 		}
 		else if ( wl_surface_info->wlr )
 		{
-			// AGS: a native (Wine Wayland) swapchain is going away. NVIDIA waits in
+			// MyGS: a native (Wine Wayland) swapchain is going away. NVIDIA waits in
 			// vkDestroySwapchainKHR for every image's release point, the one on screen included,
 			// so its held frames go back now; the window shows its next frame when one comes.
 			ResListEntry_t entry{};
@@ -2069,7 +2069,7 @@ static bool filter_global(const struct wl_client *client, const struct wl_global
 	if ( cv_drm_debug_disable_explicit_sync && iface->name == "wp_linux_drm_syncobj_manager_v1"sv )
 		return false;
 
-	if ( !ags_wine_wayland::expose_global( iface->name, wlserver_is_xwayland_client( client ) ) )
+	if ( !mygs_wine_wayland::expose_global( iface->name, wlserver_is_xwayland_client( client ) ) )
 		return false;
 
 	if (strcmp(iface->name, wl_output_interface.name) != 0)
@@ -2203,9 +2203,9 @@ gamescope_xwayland_server_t::gamescope_xwayland_server_t(wl_display *display, in
 		.lazy = false,
 		.enable_wm = false,
 		.no_touch_pointer_emulation = g_bNoTouchPointerEmulation,
-		// AGS_ONE_MODE (AGS local play): the game's X display offers only the session's size, so a
+		// MYGS_ONE_MODE (MyGS local play): the game's X display offers only the session's size, so a
 		// mode the game saved on another device is not valid here. Unset keeps upstream behaviour.
-		.force_xrandr_emulation = getenv( "AGS_ONE_MODE" ) == nullptr,
+		.force_xrandr_emulation = getenv( "MYGS_ONE_MODE" ) == nullptr,
 	};
 	xwayland_server = wlr_xwayland_server_create(display, &xwayland_options);
 	if (!xwayland_server)
@@ -2310,11 +2310,11 @@ static void xdg_surface_map(struct wl_listener *listener, void *data) {
 		wl_container_of(listener, info, map);
 
 	info->mapped = true;
-	if (ags_ready::fd >= 0)
+	if (mygs_ready::fd >= 0)
 	{
 		pid_t pid = -1;
 		wl_client_get_credentials(wl_resource_get_client(info->main_surface.load()->resource), &pid, nullptr, nullptr);
-		ags_ready::mapped(info->win->seq, pid, info->win->appID);
+		mygs_ready::mapped(info->win->seq, pid, info->win->appID);
 	}
 	wlserver.xdg_dirty = true;
 }
@@ -2361,7 +2361,7 @@ static void xdg_toplevel_apply_state( struct wlr_xdg_toplevel *toplevel )
 	// The size of the wl_output native clients see (filter_global), the nested size until it exists.
 	gamescope_xwayland_server_t *pServer = wlserver_get_xwayland_server( 0 );
 	struct wlr_output *pOutput = pServer ? pServer->get_output() : nullptr;
-	const ags_wine_wayland::Size size = ags_wine_wayland::toplevel_size( bMaximized || bFullscreen,
+	const mygs_wine_wayland::Size size = mygs_wine_wayland::toplevel_size( bMaximized || bFullscreen,
 		pOutput ? pOutput->width : g_nNestedWidth, pOutput ? pOutput->height : g_nNestedHeight );
 
 	if ( !toplevel->base->initialized )
@@ -2402,7 +2402,7 @@ static void xdg_toplevel_request_fullscreen( struct wl_listener *listener, void 
 	xdg_toplevel_request_state( info );
 }
 
-// A new nested size (AGS output mode, Follow the game) reaches the toplevels that fill it.
+// A new nested size (MyGS output mode, Follow the game) reaches the toplevels that fill it.
 static void xdg_toplevels_follow_nested_size()
 {
 	std::unique_lock lock( g_wlserver_xdg_shell_windows_lock );
@@ -2834,12 +2834,12 @@ bool wlserver_init( void ) {
 
 	wlr_data_device_manager_create(wlserver.display);
 
-	// AGS: without data control, Wine's Wayland driver refuses explorer's clipboard window; the
+	// MyGS: without data control, Wine's Wayland driver refuses explorer's clipboard window; the
 	// thread's exit can close the Wine desktop during start-up (no foreground, no pad navigation).
 	if ( !wlr_data_control_manager_v1_create( wlserver.display ) )
 		wl_log.errorf( "Unable to create the data control interface" );
 
-	// AGS: Wine's Wayland driver refuses to start without these two.
+	// MyGS: Wine's Wayland driver refuses to start without these two.
 	if ( !wlr_subcompositor_create( wlserver.display ) || !wlr_viewporter_create( wlserver.display ) )
 	{
 		wl_log.errorf( "Unable to create the subcompositor or viewporter interface" );
@@ -2982,7 +2982,7 @@ static int g_wlserverNudgePipe[2] = {-1, -1};
 
 void wlserver_run(void)
 {
-	pthread_setname_np( pthread_self(), ags_identity::process_name().c_str() ); // main thread: this is the process name ps shows
+	pthread_setname_np( pthread_self(), mygs_identity::process_name().c_str() ); // main thread: this is the process name ps shows
 
 	if ( pipe2( g_wlserverNudgePipe, O_CLOEXEC | O_NONBLOCK ) != 0 )
 	{

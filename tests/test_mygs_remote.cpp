@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "../src/ags_remote.hpp"
+#include "../src/mygs_remote.hpp"
 
 #include "../src/Utils/VBlankSchedule.h"
 
@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-using namespace ags_remote;
+using namespace mygs_remote;
 
 static bool refused( std::string_view text )
 {
@@ -89,11 +89,11 @@ int main()
 
 	// A full request, any order; game defaults to the mode's size.
 	{
-		const Parsed p = parse( "seq=7 pipewire=/run/user/1000/ags/pw-0 events=/run/user/1000/ags/ev mode=1920x1080@60" );
+		const Parsed p = parse( "seq=7 pipewire=/run/user/1000/mygs/pw-0 events=/run/user/1000/mygs/ev mode=1920x1080@60" );
 		assert( !p.clear && !p.reason );
 		assert( p.request.seq == 7 );
-		assert( p.request.pipewire == "/run/user/1000/ags/pw-0" );
-		assert( p.request.events == "/run/user/1000/ags/ev" );
+		assert( p.request.pipewire == "/run/user/1000/mygs/pw-0" );
+		assert( p.request.events == "/run/user/1000/mygs/ev" );
 		assert( p.request.width == 1920 && p.request.height == 1080 && p.request.refresh_mhz == 60000 );
 		assert( p.request.game_width == 1920 && p.request.game_height == 1080 );
 	}
@@ -128,7 +128,7 @@ int main()
 	assert( refused( "seq=1 events=/e pipewire=/" + std::string( 107, 'a' ) + " mode=1920x1080@60" ) );
 	assert( !parse( "seq=1 events=/e pipewire=/" + std::string( 106, 'a' ) + " mode=1920x1080@60" ).reason );
 
-	// A remote runs only under AGS_CAPTURE_ON_DEMAND=1; clears and format refusals are unchanged.
+	// A remote runs only under MYGS_CAPTURE_ON_DEMAND=1; clears and format refusals are unchanged.
 	{
 		const Parsed ok = parse( "seq=1 events=/e pipewire=/p mode=1920x1080@60" );
 		assert( !refusal( ok, true ) );

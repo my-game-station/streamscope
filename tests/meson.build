@@ -42,45 +42,45 @@ if get_option('enable_gamescope_wsi_layer')
 	test('present_timing_layer', present_timing_layer_tests, args: ['[present_timing_layer]'])
 endif
 
-ags_output_mode_test = executable('ags_output_mode_test', 'test_ags_output_mode.cpp')
-test('ags_output_mode', ags_output_mode_test)
+mygs_output_mode_test = executable('mygs_output_mode_test', 'test_mygs_output_mode.cpp')
+test('mygs_output_mode', mygs_output_mode_test)
 
-ags_cursor_test = executable('ags_cursor_test', 'test_ags_cursor.cpp', include_directories: srcdir)
-test('ags_cursor', ags_cursor_test)
+mygs_cursor_test = executable('mygs_cursor_test', 'test_mygs_cursor.cpp', include_directories: srcdir)
+test('mygs_cursor', mygs_cursor_test)
 
-ags_identity_test = executable('ags_identity_test', 'test_ags_identity.cpp')
-test('ags_identity', ags_identity_test)
-ags_rate_test = executable('ags_rate_test', 'test_ags_rate.cpp')
-test('ags_rate', ags_rate_test)
+mygs_identity_test = executable('mygs_identity_test', 'test_mygs_identity.cpp')
+test('mygs_identity', mygs_identity_test)
+mygs_rate_test = executable('mygs_rate_test', 'test_mygs_rate.cpp')
+test('mygs_rate', mygs_rate_test)
 
-ags_dmabuf_feedback_test = executable('ags_dmabuf_feedback_test', 'test_ags_dmabuf_feedback.cpp')
-test('ags_dmabuf_feedback', ags_dmabuf_feedback_test)
+mygs_dmabuf_feedback_test = executable('mygs_dmabuf_feedback_test', 'test_mygs_dmabuf_feedback.cpp')
+test('mygs_dmabuf_feedback', mygs_dmabuf_feedback_test)
 
-ags_cross_gpu_test = executable('ags_cross_gpu_test', 'test_ags_cross_gpu.cpp')
-test('ags_cross_gpu', ags_cross_gpu_test)
+mygs_cross_gpu_test = executable('mygs_cross_gpu_test', 'test_mygs_cross_gpu.cpp')
+test('mygs_cross_gpu', mygs_cross_gpu_test)
 
-ags_follow_window_test = executable('ags_follow_window_test', 'test_ags_follow_window.cpp')
-test('ags_follow_window', ags_follow_window_test)
-ags_ready_size_test = executable('ags_ready_size_test', 'test_ags_ready_size.cpp')
-test('ags_ready_size', ags_ready_size_test)
-ags_frame_test = executable('ags_frame_test', 'test_ags_frame.cpp')
-test('ags_frame', ags_frame_test)
+mygs_follow_window_test = executable('mygs_follow_window_test', 'test_mygs_follow_window.cpp')
+test('mygs_follow_window', mygs_follow_window_test)
+mygs_ready_size_test = executable('mygs_ready_size_test', 'test_mygs_ready_size.cpp')
+test('mygs_ready_size', mygs_ready_size_test)
+mygs_frame_test = executable('mygs_frame_test', 'test_mygs_frame.cpp')
+test('mygs_frame', mygs_frame_test)
 
-ags_wine_wayland_test = executable('ags_wine_wayland_test', 'test_ags_wine_wayland.cpp')
-test('ags_wine_wayland', ags_wine_wayland_test)
-ags_tree_surfaces_test = executable('ags_tree_surfaces_test', 'test_ags_tree_surfaces.cpp')
-test('ags_tree_surfaces', ags_tree_surfaces_test)
+mygs_wine_wayland_test = executable('mygs_wine_wayland_test', 'test_mygs_wine_wayland.cpp')
+test('mygs_wine_wayland', mygs_wine_wayland_test)
+mygs_tree_surfaces_test = executable('mygs_tree_surfaces_test', 'test_mygs_tree_surfaces.cpp')
+test('mygs_tree_surfaces', mygs_tree_surfaces_test)
 
-ags_remote_test = executable('ags_remote_test', 'test_ags_remote.cpp')
-test('ags_remote', ags_remote_test)
+mygs_remote_test = executable('mygs_remote_test', 'test_mygs_remote.cpp')
+test('mygs_remote', mygs_remote_test)
 
-ags_pipewire_thread_test = executable('ags_pipewire_thread_test', 'test_ags_pipewire_thread.cpp')
-test('ags_pipewire_thread', ags_pipewire_thread_test, args: [files('../src/pipewire.cpp')])
+mygs_pipewire_thread_test = executable('mygs_pipewire_thread_test', 'test_mygs_pipewire_thread.cpp')
+test('mygs_pipewire_thread', mygs_pipewire_thread_test, args: [files('../src/pipewire.cpp')])
 
-ags_fullscreen_output_test = executable('ags_fullscreen_output_test', 'test_ags_fullscreen_output.cpp')
-test('ags_fullscreen_output', ags_fullscreen_output_test)
+mygs_fullscreen_output_test = executable('mygs_fullscreen_output_test', 'test_mygs_fullscreen_output.cpp')
+test('mygs_fullscreen_output', mygs_fullscreen_output_test)
 
-ags_highlight_test = executable('ags_highlight_test', 'test_ags_highlight.cpp',
-  '../src/ags_highlight.cpp', '../src/ags_highlight_render.cpp',
+mygs_highlight_test = executable('mygs_highlight_test', 'test_mygs_highlight.cpp',
+  '../src/mygs_highlight.cpp', '../src/mygs_highlight_render.cpp',
   dependencies: [dependency('yyjson')])
-test('ags_highlight', ags_highlight_test)
+test('mygs_highlight', mygs_highlight_test)

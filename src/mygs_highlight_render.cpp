@@ -1,9 +1,9 @@
-#include "ags_highlight.hpp"
+#include "mygs_highlight.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-namespace ags_highlight
+namespace mygs_highlight
 {
 	Rect State::map( Rect window, Rect box ) const
 	{

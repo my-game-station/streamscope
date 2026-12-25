@@ -1,5 +1,5 @@
-#include "ags_remote.hpp"
-#include "ags_rate.hpp"
+#include "mygs_remote.hpp"
+#include "mygs_rate.hpp"
 // Try to figure out when vblank is and notify steamcompmgr to render some time before it
 
 #include <cstdint>
@@ -144,15 +144,15 @@ namespace gamescope
 
 		// SDL changes the override on focus events; use one snapshot for rate and policy.
 		const int nNestedRefresh = g_nNestedRefresh;
-		// Following the host (ags_rate): its real interval, not the nested one a few mHz away.
-		const bool bOwnClock = ags_rate::override_host( GetBackend()->SupportsIndependentRefresh(), nNestedRefresh, g_nOutputRefresh );
+		// Following the host (mygs_rate): its real interval, not the nested one a few mHz away.
+		const bool bOwnClock = mygs_rate::override_host( GetBackend()->SupportsIndependentRefresh(), nNestedRefresh, g_nOutputRefresh );
 		const int nRefreshRate = nNestedRefresh && ( bOwnClock || !g_nOutputRefresh ) ? nNestedRefresh : g_nOutputRefresh;
 		{
 			static int s_nLogged = -1;
 			if ( s_nLogged != int( bOwnClock ) && g_nOutputRefresh )
 			{
 				s_nLogged = int( bOwnClock );
-				g_VBlankLog.infof( "AGS rate: %s (nested %d mHz, host %d mHz)", bOwnClock ? "own clock" : "following the host's vblank", nNestedRefresh, g_nOutputRefresh );
+				g_VBlankLog.infof( "MyGS rate: %s (nested %d mHz, host %d mHz)", bOwnClock ? "own clock" : "following the host's vblank", nNestedRefresh, g_nOutputRefresh );
 			}
 		}
 		const uint64_t ulRefreshInterval = mHzToRefreshCycle( nRefreshRate );
@@ -209,7 +209,7 @@ namespace gamescope
 			// Hidden Wayland still reports draw time, including the synchronous
 			// PipeWire wait. Feeding it back advances the next FIFO latch whenever
 			// capture gets expensive. Use the headless draw budget while unmapped.
-			ulOffset = ags_remote::wake_offset( ags_remote::g_Output.Remote(),
+			ulOffset = mygs_remote::wake_offset( mygs_remote::g_Output.Remote(),
 				ulNewRollingDrawTime + ulRedZone, kStartingVBlankDrawTime + ulRedZone, ulRefreshInterval );
 
 			if ( vblank_debug && !bPreemptive )
@@ -419,7 +419,7 @@ namespace gamescope
 				std::unique_lock lock( m_ScheduleMutex );
 				const bool bVRR = GetBackend()->GetCurrentConnector() && GetBackend()->GetCurrentConnector()->IsVRRActive();
 				const int nNestedRefresh = g_nNestedRefresh;
-				const bool bOwnClock = ags_rate::override_host( GetBackend()->SupportsIndependentRefresh(), nNestedRefresh, g_nOutputRefresh );
+				const bool bOwnClock = mygs_rate::override_host( GetBackend()->SupportsIndependentRefresh(), nNestedRefresh, g_nOutputRefresh );
 				const uint64_t ulTargetFloor = VBlank::TargetFloor( m_LastVBlankSchedule,
 				{
 					.ulInterval = mHzToRefreshCycle( nNestedRefresh && ( bOwnClock || !g_nOutputRefresh ) ? nNestedRefresh : g_nOutputRefresh ),

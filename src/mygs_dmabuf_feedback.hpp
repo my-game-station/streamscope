@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace ags_dmabuf
+namespace mygs_dmabuf
 {
 	using FormatModifiers = std::unordered_map<uint32_t, std::vector<uint64_t>>;
 
@@ -99,14 +99,14 @@ namespace ags_dmabuf
 		const char *pszReason;
 	};
 
-	// pszOverride is AGS_STREAMSCOPE_CROSS_GPU. vulkanDevices are the primary and render
+	// pszOverride is MYGS_STREAMSCOPE_CROSS_GPU. vulkanDevices are the primary and render
 	// node ids of Streamscope's Vulkan device; the compositor may name either node.
 	inline Decision decide( const char *pszOverride, std::optional<dev_t> hostMainDevice, std::span<const dev_t> vulkanDevices )
 	{
 		if ( pszOverride && !strcmp( pszOverride, "1" ) )
-			return { true, "AGS_STREAMSCOPE_CROSS_GPU=1" };
+			return { true, "MYGS_STREAMSCOPE_CROSS_GPU=1" };
 		if ( pszOverride && !strcmp( pszOverride, "0" ) )
-			return { false, "AGS_STREAMSCOPE_CROSS_GPU=0" };
+			return { false, "MYGS_STREAMSCOPE_CROSS_GPU=0" };
 		if ( !hostMainDevice )
 			return { false, "the host compositor names no main device (no linux-dmabuf v4 feedback)" };
 		if ( vulkanDevices.empty() )

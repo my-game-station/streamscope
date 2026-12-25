@@ -8,10 +8,10 @@
 #include <unordered_map>
 #include <vector>
 
-// AGS: native Wayland clients, chiefly Wine's Wayland driver (winewayland.drv).
+// MyGS: native Wayland clients, chiefly Wine's Wayland driver (winewayland.drv).
 // Wine needs wl_subcompositor and wp_viewporter, and draws a game's GL or Vulkan frames into a
 // client-area subsurface of its xdg_toplevel, which only carries a GDI shm buffer.
-namespace ags_wine_wayland
+namespace mygs_wine_wayland
 {
 	// Xwayland turns on its resolution-change emulation when it sees wp_viewporter, which would
 	// change how X11 games behave, so Xwayland clients see neither of the globals added for Wine.

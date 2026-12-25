@@ -15,7 +15,7 @@
 #include <thread>
 #include <vector>
 
-#include "ags_output_mode.hpp"
+#include "mygs_output_mode.hpp"
 #include "main.hpp"
 #include "pipewire.hpp"
 #include "steamcompmgr.hpp"
@@ -25,9 +25,9 @@
 
 static LogScope pwr_log("pipewire");
 // spa_meta_header DTS (PTS + dts_offset) is the game commit's CLOCK_MONOTONIC arrival.
-#define AGS_PRESENT_ORIGIN "monotonic-commit-arrival-dts-v1"
-static const char *ags_pts_origin() {
-    const char *mode = getenv("AGS_CAPTURE_TIMESTAMP_MODE");
+#define MYGS_PRESENT_ORIGIN "monotonic-commit-arrival-dts-v1"
+static const char *mygs_pts_origin() {
+    const char *mode = getenv("MYGS_CAPTURE_TIMESTAMP_MODE");
     return mode && strcmp(mode, "start") == 0
         ? "monotonic-snapshot-request-v1" : "monotonic-capture-complete-v1";
 }
@@ -36,7 +36,7 @@ static const char *ags_pts_origin() {
 static struct pipewire_state pipewire_state = { .stream_node_id = SPA_ID_INVALID };
 static int nudgePipe[2] = { -1, -1 };
 
-// AGS_REMOTE: lets the compositor thread wait for the PipeWire thread to exit.
+// MYGS_REMOTE: lets the compositor thread wait for the PipeWire thread to exit.
 static std::mutex s_threadMutex;
 static std::condition_variable s_threadExited;
 static bool s_bThreadLive = false;
@@ -201,7 +201,7 @@ static std::vector<const struct spa_pod *> build_format_params(struct spa_pod_bu
 {
 	std::vector<const struct spa_pod *> params;
 
-	const char *hdr = getenv("AGS_CAPTURE_HDR10");
+	const char *hdr = getenv("MYGS_CAPTURE_HDR10");
 	if (hdr && strcmp(hdr, "1") == 0) {
 		build_format_params(builder, SPA_VIDEO_FORMAT_P010_10LE, params);
 		return params;
@@ -247,14 +247,14 @@ static void copy_buffer(struct pipewire_state *state, struct pipewire_buffer *bu
 
 	struct spa_meta_header *header = (struct spa_meta_header *) spa_buffer_find_meta_data(spa_buffer, SPA_META_Header, sizeof(*header));
 	if (header != nullptr) {
-		// AGS: completed GPU capture time, never later publication/receive time.
-		const bool snapshot_time = strcmp(ags_pts_origin(), "monotonic-snapshot-request-v1") == 0;
+		// MyGS: completed GPU capture time, never later publication/receive time.
+		const bool snapshot_time = strcmp(mygs_pts_origin(), "monotonic-snapshot-request-v1") == 0;
 		const uint64_t capture_time = snapshot_time ? buffer->capture_started_ns : buffer->capture_completed_ns;
 		header->pts = capture_time ? int64_t(capture_time) : -1;
-		header->flags = (needs_reneg ? SPA_META_HEADER_FLAG_CORRUPTED : 0) | (buffer->source_hdr ? AGS_META_HEADER_FLAG_SOURCE_HDR : 0);
+		header->flags = (needs_reneg ? SPA_META_HEADER_FLAG_CORRUPTED : 0) | (buffer->source_hdr ? MYGS_META_HEADER_FLAG_SOURCE_HDR : 0);
 		// GStreamer's pipewiresrc keeps seq (buffer offset) and drops unknown flag bits.
-		header->seq = state->seq++ | (buffer->source_hdr ? AGS_SEQ_SOURCE_HDR : 0);
-		// AGS present time: pipewiresrc sets DTS = PTS + dts_offset when the sum is non-zero,
+		header->seq = state->seq++ | (buffer->source_hdr ? MYGS_SEQ_SOURCE_HDR : 0);
+		// MyGS present time: pipewiresrc sets DTS = PTS + dts_offset when the sum is non-zero,
 		// so DTS becomes the commit arrival, or stays unset (sum 0) when this frame has none.
 		const uint64_t present = buffer->content_arrival_ns;
 		header->dts_offset = !capture_time ? 0
@@ -325,7 +325,7 @@ static void copy_buffer(struct pipewire_state *state, struct pipewire_buffer *bu
 	}
 }
 
-// AGS: output changes the PipeWire thread has taken up. The host's output-mode acknowledgement
+// MyGS: output changes the PipeWire thread has taken up. The host's output-mode acknowledgement
 // waits for them, so a consumer started after it never links to the old size (a consumer that
 // cannot take the node's format fails the link, and with it this stream).
 static std::atomic<uint64_t> s_outputRequested{0};
@@ -380,7 +380,7 @@ static void dispatch_nudge(struct pipewire_state *state, int fd)
 			formats_updated = false;
 			pwr_log.errorf("pw_stream_update_params failed");
 		}
-		// AGS: a static picture must still be exported once at the new size.
+		// MyGS: a static picture must still be exported once at the new size.
 		state->capture_generation.fetch_add(1);
 	}
 	if (formats_updated && output_ticket > s_outputSettled.load() && output_ticket != s_outputSyncTicket) {
@@ -403,7 +403,7 @@ static void dispatch_nudge(struct pipewire_state *state, int fd)
 			copy_buffer(state, buffer);
 
 			// Optional diagnostic file is owner-selected and disabled in normal runs.
-			if (const char *trace_path = getenv("AGS_CAPTURE_TIMING_FILE")) {
+			if (const char *trace_path = getenv("MYGS_CAPTURE_TIMING_FILE")) {
 				struct timespec published, raw;
 				clock_gettime(CLOCK_MONOTONIC, &published);
 				clock_gettime(CLOCK_MONOTONIC_RAW, &raw);
@@ -872,8 +872,8 @@ bool init_pipewire(const char *remote)
 	state->stream = pw_stream_new(state->core, "gamescope",
 		pw_properties_new(
 			PW_KEY_MEDIA_CLASS, "Video/Source",
-			"ags.capture.pts-origin", ags_pts_origin(),
-			"ags.capture.present-origin", AGS_PRESENT_ORIGIN,
+			"mygs.capture.pts-origin", mygs_pts_origin(),
+			"mygs.capture.present-origin", MYGS_PRESENT_ORIGIN,
 			nullptr));
 	if (!state->stream) {
 		pwr_log.errorf("pw_stream_new failed");
@@ -925,8 +925,8 @@ bool init_pipewire(const char *remote)
 		return false;
 	}
 
-	pwr_log.infof("AGS_CAPTURE_PTS_ORIGIN=%s", ags_pts_origin());
-	pwr_log.infof("AGS_CAPTURE_PRESENT_ORIGIN=%s", AGS_PRESENT_ORIGIN);
+	pwr_log.infof("MYGS_CAPTURE_PTS_ORIGIN=%s", mygs_pts_origin());
+	pwr_log.infof("MYGS_CAPTURE_PRESENT_ORIGIN=%s", MYGS_PRESENT_ORIGIN);
 	pwr_log.infof("stream available on node ID: %u", state->stream_node_id);
 
 	{
@@ -996,7 +996,7 @@ uint64_t pipewire_output_changed(void)
 bool pipewire_output_settled(uint64_t ticket)
 {
 	std::lock_guard lock(s_threadMutex);
-	return ags_output::confirmed(s_bThreadLive, s_outputSettled.load(), ticket);
+	return mygs_output::confirmed(s_bThreadLive, s_outputSettled.load(), ticket);
 }
 
 bool pipewire_lost(void)

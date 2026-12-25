@@ -63,7 +63,7 @@ struct wlserver_wl_surface_info
 	gamescope::WaylandServer::CLinuxDrmSyncobjSurface *pSyncobjSurface = nullptr;
 
 	struct wlr_surface *wlr = nullptr;
-	// AGS: never reused, unlike the wlr_surface address; names the surface on the compositor thread.
+	// MyGS: never reused, unlike the wlr_surface address; names the surface on the compositor thread.
 	uint64_t ulSerial = 0;
 	struct wl_listener commit;
 	struct wl_listener destroy;
@@ -74,9 +74,9 @@ struct wlserver_wl_surface_info
 	std::vector<wlserver_presentation_feedback_ref> pending_presentation_feedbacks;
 
 	std::vector<struct wl_resource *> gamescope_swapchains;
-	// AGS: creation serial of the newest gamescope_swapchain; oCurrentPresentMode is per commit.
+	// MyGS: creation serial of the newest gamescope_swapchain; oCurrentPresentMode is per commit.
 	uint64_t ulSwapchainSerial = 0;
-	// AGS: the candidate last logged as refused content, so each refusal is logged once.
+	// MyGS: the candidate last logged as refused content, so each refusal is logged once.
 	uint64_t ulLoggedRefusal = 0;
 	gamescope::PresentTiming present_timing;
 

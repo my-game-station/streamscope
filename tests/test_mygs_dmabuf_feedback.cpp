@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-#include "../src/ags_dmabuf_feedback.hpp"
+#include "../src/mygs_dmabuf_feedback.hpp"
 
 #include <cassert>
 #include <cstring>
 #include <string_view>
 #include <sys/sysmacros.h>
 
-using namespace ags_dmabuf;
+using namespace mygs_dmabuf;
 
 static void put( uint8_t *pTable, size_t uIndex, uint32_t uFormat, uint64_t ulModifier )
 {
@@ -77,5 +77,5 @@ int main()
 	assert( decide( "1", igpuRender, igpu ).bCrossGpu );
 	assert( decide( "1", std::nullopt, {} ).bCrossGpu );
 	assert( !decide( "0", igpuRender, dgpu ).bCrossGpu );
-	assert( std::string_view( decide( "0", igpuRender, dgpu ).pszReason ) == "AGS_STREAMSCOPE_CROSS_GPU=0" );
+	assert( std::string_view( decide( "0", igpuRender, dgpu ).pszReason ) == "MYGS_STREAMSCOPE_CROSS_GPU=0" );
 }

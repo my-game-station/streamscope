@@ -8,12 +8,12 @@
 #include <string_view>
 #include <vector>
 
-// How AGS names the window and process of the game it runs here: AGS_STREAMSCOPE_APP_ID,
-// AGS_STREAMSCOPE_TITLE and AGS_STREAMSCOPE_NAME. Unset means the Streamscope defaults.
-// AGS_STREAMSCOPE_ICON_THEME: an icon theme folder (~/.local/share/icons) where the focused game
+// How MyGS names the window and process of the game it runs here: MYGS_STREAMSCOPE_APP_ID,
+// MYGS_STREAMSCOPE_TITLE and MYGS_STREAMSCOPE_NAME. Unset means the Streamscope defaults.
+// MYGS_STREAMSCOPE_ICON_THEME: an icon theme folder (~/.local/share/icons) where the focused game
 // window's own icon is saved as hicolor/<size>x<size>/apps/<app_id>.png, for shells that take
 // the icon from the desktop entry's themed Icon= name and ignore xdg_toplevel_icon (GNOME).
-namespace ags_identity
+namespace mygs_identity
 {
 	inline bool valid_app_id(std::string_view id)
 	{
@@ -42,7 +42,7 @@ namespace ags_identity
 		if (env && valid_app_id(env))
 			return env;
 		if (env)
-			fprintf(stderr, "[streamscope] AGS_STREAMSCOPE_APP_ID ignored: not 1-255 bytes of [A-Za-z0-9._-]\n");
+			fprintf(stderr, "[streamscope] MYGS_STREAMSCOPE_APP_ID ignored: not 1-255 bytes of [A-Za-z0-9._-]\n");
 		return "streamscope";
 	}
 
@@ -53,25 +53,25 @@ namespace ags_identity
 
 	inline const std::string &app_id()
 	{
-		static const std::string s = app_id_from(getenv("AGS_STREAMSCOPE_APP_ID"));
+		static const std::string s = app_id_from(getenv("MYGS_STREAMSCOPE_APP_ID"));
 		return s;
 	}
 	// The window title when the focused game has none.
 	inline const std::string &title()
 	{
-		static const std::string s = text_from(getenv("AGS_STREAMSCOPE_TITLE"), 256, "Streamscope");
+		static const std::string s = text_from(getenv("MYGS_STREAMSCOPE_TITLE"), 256, "Streamscope");
 		return s;
 	}
 	// The main thread's comm, which ps and system monitors show (Linux allows 15 bytes).
 	inline const std::string &process_name()
 	{
-		static const std::string s = text_from(getenv("AGS_STREAMSCOPE_NAME"), 15, "streamscope");
+		static const std::string s = text_from(getenv("MYGS_STREAMSCOPE_NAME"), 15, "streamscope");
 		return s;
 	}
 
 	inline const std::string &icon_theme()
 	{
-		static const std::string s = text_from(getenv("AGS_STREAMSCOPE_ICON_THEME"), 4096, "");
+		static const std::string s = text_from(getenv("MYGS_STREAMSCOPE_ICON_THEME"), 4096, "");
 		return s;
 	}
 

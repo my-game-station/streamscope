@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-#include "../src/ags_wine_wayland.hpp"
+#include "../src/mygs_wine_wayland.hpp"
 #include <cassert>
 #include <cmath>
 int main()
 {
-	using namespace ags_wine_wayland;
+	using namespace mygs_wine_wayland;
 
 	// Xwayland never sees the viewporter; native clients see everything.
 	assert(!expose_global("wp_viewporter", true));

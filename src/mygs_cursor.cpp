@@ -1,4 +1,4 @@
-#include "ags_cursor.hpp"
+#include "mygs_cursor.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -10,27 +10,27 @@
 #include <sys/stat.h>
 #include <vector>
 
-namespace ags_cursor
+namespace mygs_cursor
 {
 	static int s_nFd = -1;
 	static std::atomic<bool> s_bRequested{ false };
 
-	// Record layout, little-endian: u32 magic "AGSC", u8 kind, u8 version 1, u16 zero.
+	// Record layout, little-endian: u32 magic "MGSC", u8 kind, u8 version 1, u16 zero.
 	// Image (kind 1): u64 serial, u16 width, u16 height, u16 hot x, u16 hot y, then
 	// width * height premultiplied ARGB32 pixels.
 	// State (kind 2): u64 serial, u8 visible, 3 zero, i32 x, i32 y, u32 picture width,
 	// u32 picture height, u64 CLOCK_MONOTONIC ns.
-	static constexpr uint32_t k_uMagic = 0x43534741;
+	static constexpr uint32_t k_uMagic = 0x4353474D;
 	enum : uint8_t { k_eImage = 1, k_eState = 2 };
 
 	void Init()
 	{
-		const char *pszFd = getenv( "AGS_CURSOR_FD" );
+		const char *pszFd = getenv( "MYGS_CURSOR_FD" );
 		if ( !pszFd )
 			return;
 		char *pEnd = nullptr;
 		long nFd = strtol( pszFd, &pEnd, 10 );
-		unsetenv( "AGS_CURSOR_FD" );
+		unsetenv( "MYGS_CURSOR_FD" );
 		struct stat st;
 		int nType = 0;
 		socklen_t uLen = sizeof( nType );

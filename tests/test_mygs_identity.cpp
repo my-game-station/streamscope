@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "../src/ags_identity.hpp"
+#include "../src/mygs_identity.hpp"
 
 #include <cassert>
 #include <vector>
@@ -7,8 +7,8 @@
 
 int main()
 {
-	using namespace ags_identity;
-	assert(valid_app_id("io.ags.game.aa6ffc70469ee3dd"));
+	using namespace mygs_identity;
+	assert(valid_app_id("app.mygs.game.aa6ffc70469ee3dd"));
 	assert(valid_app_id("A-Z_0.9"));
 	assert(!valid_app_id(""));
 	assert(!valid_app_id("has space"));
@@ -19,7 +19,7 @@ int main()
 
 	assert(app_id_from(nullptr) == "streamscope");
 	assert(app_id_from("bad id") == "streamscope");
-	assert(app_id_from("io.ags.game.x") == "io.ags.game.x");
+	assert(app_id_from("app.mygs.game.x") == "app.mygs.game.x");
 
 	assert(text_from(nullptr, 15, "streamscope") == "streamscope");
 	assert(text_from("", 15, "streamscope") == "streamscope");

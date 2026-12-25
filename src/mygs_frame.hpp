@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include "ags_follow_window.hpp"
-#include "ags_ready.hpp"
+#include "mygs_follow_window.hpp"
+#include "mygs_ready.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -10,9 +10,9 @@
 #include <unordered_set>
 
 // MyGS reporting for one compositor pass: the focus window as plain values (read once by
-// ags_snapshot_focus, the only reader of window and surface fields), and the rules that turn it
+// mygs_snapshot_focus, the only reader of window and surface fields), and the rules that turn it
 // into host events and follow decisions. No window or surface pointer survives a pass.
-namespace ags_frame
+namespace mygs_frame
 {
 	struct Focus
 	{
@@ -37,8 +37,8 @@ namespace ags_frame
 
 	struct Inputs
 	{
-		bool followWindow = false;  // AGS_STREAMSCOPE_FOLLOW_WINDOW on a nested host window
-		bool followContent = false; // AGS_STREAMSCOPE local play on a nested host window
+		bool followWindow = false;  // MYGS_STREAMSCOPE_FOLLOW_WINDOW on a nested host window
+		bool followContent = false; // MYGS_STREAMSCOPE local play on a nested host window
 		uint32_t screenW = 0, screenH = 0;
 		uint64_t now = 0;
 	};
@@ -47,20 +47,20 @@ namespace ags_frame
 	{
 		std::optional<uint64_t> focus; // 0: focus left every window
 		std::optional<uint64_t> firstFrame;
-		std::optional<ags_ready::WindowSize> size;
+		std::optional<mygs_ready::WindowSize> size;
 		bool followChanged = false;
-		std::optional<ags_follow::Target> followWindow; // once decided, every pass
-		std::optional<ags_follow::Size> followContent;  // when it changed
-		ags_follow::Size drawn{0, 0};                    // what the game draws, with followContent
+		std::optional<mygs_follow::Target> followWindow; // once decided, every pass
+		std::optional<mygs_follow::Size> followContent;  // when it changed
+		mygs_follow::Size drawn{0, 0};                    // what the game draws, with followContent
 	};
 
 	struct Reporter
 	{
 		uint64_t lastFocus = 0;
 		std::unordered_set<uint64_t> framed; // showed a first frame since they mapped
-		ags_ready::SizeReporter size;
-		ags_follow::Follower follower;
-		ags_follow::ContentFollower content;
+		mygs_ready::SizeReporter size;
+		mygs_follow::Follower follower;
+		mygs_follow::ContentFollower content;
 
 		// An X window mapped (again): its next frame is a first frame.
 		void mapped(uint64_t seq) { framed.erase(seq); }
@@ -79,15 +79,15 @@ namespace ags_frame
 			{
 				if (painted.gameFrame && focus->viewable && framed.insert(seq).second)
 					e.firstFrame = seq;
-				if (framed.contains(seq) && size.due(ags_ready::WindowSize{seq, focus->sizeW, focus->sizeH}))
+				if (framed.contains(seq) && size.due(mygs_ready::WindowSize{seq, focus->sizeW, focus->sizeH}))
 					e.size = size.last;
 			}
 
 			if (in.followWindow)
 			{
-				std::optional<ags_follow::Window> window;
+				std::optional<mygs_follow::Window> window;
 				if (focus)
-					window = ags_follow::Window{uint32_t(focus->windowW), uint32_t(focus->windowH), focus->fullscreen};
+					window = mygs_follow::Window{uint32_t(focus->windowW), uint32_t(focus->windowH), focus->fullscreen};
 				e.followChanged = follower.update(window, in.screenW, in.screenH, in.now);
 				if (follower.decided)
 					e.followWindow = follower.current;
@@ -95,10 +95,10 @@ namespace ags_frame
 
 			if (in.followContent)
 			{
-				std::optional<ags_follow::Size> drawn;
+				std::optional<mygs_follow::Size> drawn;
 				if (focus)
-					drawn = ags_follow::Size{uint32_t(std::max(focus->drawnW, 0)), uint32_t(std::max(focus->drawnH, 0))};
-				if (content.update(drawn, ags_follow::Size{in.screenW, in.screenH}, in.now))
+					drawn = mygs_follow::Size{uint32_t(std::max(focus->drawnW, 0)), uint32_t(std::max(focus->drawnH, 0))};
+				if (content.update(drawn, mygs_follow::Size{in.screenW, in.screenH}, in.now))
 				{
 					e.followContent = content.current;
 					e.drawn = *drawn;

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-#include "../src/ags_follow_window.hpp"
+#include "../src/mygs_follow_window.hpp"
 
 #include <cassert>
 
 int main()
 {
-	using namespace ags_follow;
+	using namespace mygs_follow;
 	constexpr uint32_t W = 3840, H = 2160;
 	constexpr uint64_t ms = 1'000'000;
 

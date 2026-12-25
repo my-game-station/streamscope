@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-#include "../src/ags_fullscreen_output.hpp"
+#include "../src/mygs_fullscreen_output.hpp"
 
 #include <cassert>
 
 int main()
 {
-	using ags_fullscreen_output::pick;
+	using mygs_fullscreen_output::pick;
 	const std::vector<std::string> names{"DP-5", "DP-4"};
 	const std::vector<std::string> order{"DP-4", "DP-5"};
 	// The desktop's primary wins over the order outputs were announced in.

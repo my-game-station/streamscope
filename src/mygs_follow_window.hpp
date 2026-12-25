@@ -7,16 +7,16 @@
 #include <cstring>
 #include <optional>
 
-// AGS_STREAMSCOPE_FOLLOW_WINDOW=1: the nested Wayland window follows the game's focused X window.
+// MYGS_STREAMSCOPE_FOLLOW_WINDOW=1: the nested Wayland window follows the game's focused X window.
 // A window smaller than the X screen (beyond a margin) gets a normal host window of its own size,
 // shown 1:1; a window that covers the screen or asks for fullscreen gets a fullscreen host window.
-namespace ags_follow
+namespace mygs_follow
 {
 	inline bool enabled()
 	{
 		static const bool s_bEnabled = []
 		{
-			const char *env = getenv("AGS_STREAMSCOPE_FOLLOW_WINDOW");
+			const char *env = getenv("MYGS_STREAMSCOPE_FOLLOW_WINDOW");
 			return env && strcmp(env, "1") == 0;
 		}();
 		return s_bEnabled;
@@ -102,14 +102,14 @@ namespace ags_follow
 			return true;
 		}
 	};
-	// Nested local play (AGS_STREAMSCOPE=1): the picture and the host window take the shape the
+	// Nested local play (MYGS_STREAMSCOPE=1): the picture and the host window take the shape the
 	// focused game draws, so a game that picks 1920x1080 on a 2560x1080 screen shows no bars. The
 	// game's screen is never changed, so it has nothing to react to and cannot loop.
 	inline bool content_enabled()
 	{
 		static const bool s_bEnabled = []
 		{
-			const char *env = getenv("AGS_STREAMSCOPE");
+			const char *env = getenv("MYGS_STREAMSCOPE");
 			return env && strcmp(env, "1") == 0;
 		}();
 		return s_bEnabled;

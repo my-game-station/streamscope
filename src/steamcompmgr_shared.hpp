@@ -9,7 +9,7 @@
 #include "xwayland_ctx.hpp"
 #include "Timeline.h"
 #include "gamescope-control-protocol.h"
-#include "ags_wine_wayland.hpp"
+#include "mygs_wine_wayland.hpp"
 #include <unordered_map>
 
 struct commit_t;
@@ -48,9 +48,9 @@ struct wlserver_x11_surface_info
 struct wlserver_xdg_surface_info
 {
 	std::atomic<struct wlr_surface *> main_surface;
-	// AGS: the serial of the surface main_surface was set to.
+	// MyGS: the serial of the surface main_surface was set to.
 	std::atomic<uint64_t> ulMainSerial = { 0 };
-	// AGS: the subsurface a native client (Wine) draws the window's content into.
+	// MyGS: the subsurface a native client (Wine) draws the window's content into.
 	std::atomic<struct wlr_surface *> override_surface = { nullptr };
 
 	struct wlr_surface *current_surface() const
@@ -120,13 +120,13 @@ struct steamcompmgr_xwayland_win_t
 	xwayland_ctx_t *ctx;
 };
 
-// AGS: the newest buffer of a native window's surface other than its content (Wine's GDI
+// MyGS: the newest buffer of a native window's surface other than its content (Wine's GDI
 // toplevel, child windows, popups), painted as a layer of the window. The commit holds the
 // buffer and its sync points; its texture is made when it is first painted.
 struct XdgTreeSurface_t
 {
 	gamescope::Rc<commit_t> commit;
-	ags_wine_wayland::Box source;
+	mygs_wine_wayland::Box source;
 	std::shared_ptr<gamescope::CReleaseTimelinePoint> pReleasePoint;
 	bool bImported = false;
 	std::vector<PooledImage_t> images;
@@ -143,7 +143,7 @@ struct steamcompmgr_xdg_win_t
 
 	// Owned by steamcompmgr: the window's other surfaces, and whether the last paint drew the
 	// whole tree in toplevel coordinates (else the content alone, as an X11 window).
-	ags_wine_wayland::TreeSurfaces<XdgTreeSurface_t> treeSurfaces;
+	mygs_wine_wayland::TreeSurfaces<XdgTreeSurface_t> treeSurfaces;
 	bool bPaintTree = false;
 	size_t uPaintedSurfaces = 0;
 	// Commits of the other surfaces that change the painted tree; capture compares it as it

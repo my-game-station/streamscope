@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 #undef NDEBUG
-#include "../src/ags_cross_gpu.hpp"
+#include "../src/mygs_cross_gpu.hpp"
 
 #include <cassert>
 #include <map>
 #include <string>
 
-using namespace ags_cross_gpu;
+using namespace mygs_cross_gpu;
 
 // A full-screen opaque game frame in the output's own format.
 static FrameFacts Fullscreen()
@@ -40,23 +40,23 @@ int main()
 		Switches s = read_switches( Get );
 		assert( s.bCopy && s.bTransferQueue && s.bStats );
 		assert( s.bSharedRing );
-		env = { { "AGS_STREAMSCOPE_CROSS_GPU_SHARED_RING", "0" } };
+		env = { { "MYGS_STREAMSCOPE_CROSS_GPU_SHARED_RING", "0" } };
 		assert( !read_switches( Get ).bSharedRing );
 		env = {};
 		s = read_switches( Get );
 		assert( s.eComposite == CompositeTarget::DeviceThenCopy && s.eSync == Sync::Auto );
 
-		env = { { "AGS_STREAMSCOPE_CROSS_GPU_COPY", "0" }, { "AGS_STREAMSCOPE_CROSS_GPU_QUEUE", "general" },
-		        { "AGS_STREAMSCOPE_CROSS_GPU_COMPOSITE", "linear" }, { "AGS_STREAMSCOPE_CROSS_GPU_SYNC", "thread" },
-		        { "AGS_STREAMSCOPE_CROSS_GPU_STATS", "0" } };
+		env = { { "MYGS_STREAMSCOPE_CROSS_GPU_COPY", "0" }, { "MYGS_STREAMSCOPE_CROSS_GPU_QUEUE", "general" },
+		        { "MYGS_STREAMSCOPE_CROSS_GPU_COMPOSITE", "linear" }, { "MYGS_STREAMSCOPE_CROSS_GPU_SYNC", "thread" },
+		        { "MYGS_STREAMSCOPE_CROSS_GPU_STATS", "0" } };
 		s = read_switches( Get );
 		assert( !s.bCopy && !s.bTransferQueue && !s.bStats );
 		assert( s.eComposite == CompositeTarget::LinearHost && s.eSync == Sync::Thread );
 
-		env = { { "AGS_STREAMSCOPE_CROSS_GPU_SYNC", "block" } };
+		env = { { "MYGS_STREAMSCOPE_CROSS_GPU_SYNC", "block" } };
 		assert( read_switches( Get ).eSync == Sync::Block );
 
-		env = { { "AGS_STREAMSCOPE_CROSS_GPU_COPY", "no" }, { "AGS_STREAMSCOPE_CROSS_GPU_SYNC", "fast" }, { "AGS_STREAMSCOPE_CROSS_GPU_QUEUE", "" } };
+		env = { { "MYGS_STREAMSCOPE_CROSS_GPU_COPY", "no" }, { "MYGS_STREAMSCOPE_CROSS_GPU_SYNC", "fast" }, { "MYGS_STREAMSCOPE_CROSS_GPU_QUEUE", "" } };
 		s = read_switches( Get );
 		assert( s.bCopy && s.eSync == Sync::Auto && s.bTransferQueue );
 	}

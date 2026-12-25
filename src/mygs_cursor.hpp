@@ -4,13 +4,13 @@
 #include <cstdint>
 #include <optional>
 
-// AGS: the cursor apart from the picture.
-// The host passes AGS_CURSOR_FD, a SOCK_SEQPACKET socket, and sets the root property
-// AGS_CURSOR_APART to 1 while its receiver draws the cursor. Streamscope then leaves the
+// MyGS: the cursor apart from the picture.
+// The host passes MYGS_CURSOR_FD, a SOCK_SEQPACKET socket, and sets the root property
+// MYGS_CURSOR_APART to 1 while its receiver draws the cursor. Streamscope then leaves the
 // cursor out of the PipeWire picture and writes one record per change on the socket:
 // the image when it changes and the position when it moves. Writes never block; a full
 // socket drops the record and the next vblank sends the current state again.
-namespace ags_cursor
+namespace mygs_cursor
 {
 	// Larger images stay in the picture; a record must fit one socket buffer.
 	constexpr int k_nMaxSide = 128;
@@ -61,7 +61,7 @@ namespace ags_cursor
 		const uint32_t *pPixels = nullptr;
 	};
 
-	// Takes AGS_CURSOR_FD out of the environment before any child starts.
+	// Takes MYGS_CURSOR_FD out of the environment before any child starts.
 	void Init();
 	bool Available();
 	void SetRequested( bool bRequested );

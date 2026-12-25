@@ -15,7 +15,7 @@
 #include <thread>
 
 #include "main.hpp"
-#include "ags_wine_wayland.hpp"
+#include "mygs_wine_wayland.hpp"
 
 #include "gamescope_shared.h"
 #include "backend.h"
@@ -480,8 +480,8 @@ bool vulkan_make_output();
 
 gamescope::OwningRc<CVulkanTexture> vulkan_create_texture_from_dmabuf( struct wlr_dmabuf_attributes *pDMA, gamescope::OwningRc<gamescope::IBackendFb> pBackendFb );
 gamescope::OwningRc<CVulkanTexture> vulkan_create_texture_from_bits( uint32_t width, uint32_t height, uint32_t contentWidth, uint32_t contentHeight, uint32_t drmFormat, CVulkanTexture::createFlags texCreateFlags, void *bits );
-// AGS: pSource uploads only that part of a shm buffer (a viewport source box); dmabufs ignore it.
-gamescope::OwningRc<CVulkanTexture> vulkan_create_texture_from_wlr_buffer( struct wlr_buffer *buf, gamescope::OwningRc<gamescope::IBackendFb> pBackendFb, const ags_wine_wayland::Box *pSource = nullptr );
+// MyGS: pSource uploads only that part of a shm buffer (a viewport source box); dmabufs ignore it.
+gamescope::OwningRc<CVulkanTexture> vulkan_create_texture_from_wlr_buffer( struct wlr_buffer *buf, gamescope::OwningRc<gamescope::IBackendFb> pBackendFb, const mygs_wine_wayland::Box *pSource = nullptr );
 
 std::optional<uint64_t> vulkan_composite( struct FrameInfo_t *frameInfo, gamescope::Rc<CVulkanTexture> pScreenshotTexture, bool partial, gamescope::Rc<CVulkanTexture> pOutputOverride = nullptr, bool increment = true, std::unique_ptr<CVulkanCmdBuffer> pInCommandBuffer = nullptr );
 void vulkan_wait( uint64_t ulSeqNo, bool bReset );
@@ -502,7 +502,7 @@ bool acquire_next_image( void );
 bool vulkan_primary_dev_id(dev_t *id);
 std::vector<dev_t> vulkan_dev_ids();
 
-// Cross-GPU present (see ags_cross_gpu_vulkan.cpp). Main thread only, except
+// Cross-GPU present (see mygs_cross_gpu_vulkan.cpp). Main thread only, except
 // vulkan_cross_gpu_wait and vulkan_cross_gpu_completed.
 struct CrossGpuSubmit_t
 {
@@ -645,7 +645,7 @@ struct VulkanOutput_t
 	// Cross-GPU only: the linear images the other GPU reads.
 	std::vector<gamescope::OwningRc<CVulkanTexture>> presentImages;
 	// Cross-GPU only: the 8-bit linear images game buffers are copied into, when presentImages
-	// have another format and cannot share (ags_cross_gpu::share_ring); empty means copies use presentImages.
+	// have another format and cannot share (mygs_cross_gpu::share_ring); empty means copies use presentImages.
 	std::vector<gamescope::OwningRc<CVulkanTexture>> copyImages;
 	// Cross-GPU only: the DRM format a copy is shown in.
 	uint32_t uCrossGpuCopyFormat = 0;

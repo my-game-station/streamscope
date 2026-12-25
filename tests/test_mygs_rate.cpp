@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-#include "../src/ags_rate.hpp"
+#include "../src/mygs_rate.hpp"
 #include <cassert>
 int main()
 {
-	using ags_rate::override_host;
+	using mygs_rate::override_host;
 	assert(!override_host(true, 0, 60001));          // no -r: the host decides
 	assert(!override_host(false, 60000, 30000));     // backend without its own clock
 	assert(!override_host(true, 60000, 60001));      // -r 60 on a 60.001 Hz host: follow the host

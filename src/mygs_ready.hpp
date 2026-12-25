@@ -17,7 +17,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-namespace ags_ready
+namespace mygs_ready
 {
 	// Installed once by main, before the window manager or Wayland starts.
 	inline int fd = -1;
@@ -25,13 +25,13 @@ namespace ags_ready
 
 	inline void init()
 	{
-		const char *value = getenv("AGS_EVENT_FD");
+		const char *value = getenv("MYGS_EVENT_FD");
 		if (!value)
 			return;
 		char *end;
 		long number = strtol(value, &end, 10);
 		const bool valid = number > STDERR_FILENO && number <= INT_MAX && !*end;
-		unsetenv("AGS_EVENT_FD");
+		unsetenv("MYGS_EVENT_FD");
 		if (!valid)
 			return;
 
@@ -48,11 +48,11 @@ namespace ags_ready
 		atexit([] {
 			close(fd);
 			if (auto count = dropped.load(std::memory_order_relaxed))
-				fprintf(stderr, "AGS compositor events dropped: %lu\n", count);
+				fprintf(stderr, "MyGS compositor events dropped: %lu\n", count);
 		});
 	}
 
-	// AGS_REMOTE's events socket. Only the compositor thread opens, writes and closes it.
+	// MYGS_REMOTE's events socket. Only the compositor thread opens, writes and closes it.
 	inline int remote_fd = -1;
 
 	template <typename... Args>

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "../src/ags_wine_wayland.hpp"
+#include "../src/mygs_wine_wayland.hpp"
 
 #include <cassert>
 #include <memory>
@@ -18,7 +18,7 @@ struct Surface
 
 int main()
 {
-	using namespace ags_wine_wayland;
+	using namespace mygs_wine_wayland;
 	TreeSurfaces<Surface> tree;
 	bool bNew = false;
 

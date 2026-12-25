@@ -1,4 +1,4 @@
-#include "ags_highlight.hpp"
+#include "mygs_highlight.hpp"
 
 #include <cerrno>
 #include <cmath>
@@ -13,7 +13,7 @@
 #include <unistd.h>
 #include <yyjson.h>
 
-namespace ags_highlight
+namespace mygs_highlight
 {
 	constexpr size_t maxLine = 65536, maxBoxes = 32;
 

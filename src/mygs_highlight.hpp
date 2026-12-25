@@ -7,7 +7,7 @@
 #include <vector>
 #include <sys/stat.h>
 
-namespace ags_highlight
+namespace mygs_highlight
 {
 	struct Rect
 	{

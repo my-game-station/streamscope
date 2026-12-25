@@ -11,7 +11,7 @@
 #include <string>
 #include <string_view>
 
-// AGS_REMOTE: hand the picture of a game that is playing in Streamscope's window to a remote
+// MYGS_REMOTE: hand the picture of a game that is playing in Streamscope's window to a remote
 // device, and take it back, without restarting the game. A root window property of Xwayland
 // display 0, 8-bit STRING or UTF8_STRING, one line of space separated key=value tokens:
 //
@@ -23,9 +23,9 @@
 // screen game W x H), draws the cursor into the picture, and serves a capture node on the PipeWire
 // socket. Deleting the property (or setting it empty) shows the window again and restores the
 // window's output size; the capture node goes back to the session graph, or to none under
-// AGS_CAPTURE_ON_DEMAND=1. Streamscope deletes the property itself after a refusal or when the
+// MYGS_CAPTURE_ON_DEMAND=1. Streamscope deletes the property itself after a refusal or when the
 // PipeWire connection is lost. Events are lines on the events socket (see STREAMSCOPE.md).
-namespace ags_remote
+namespace mygs_remote
 {
 	inline uint64_t wake_offset( bool remote, uint64_t adaptive, uint64_t fixed, uint64_t interval )
 	{
@@ -259,7 +259,7 @@ namespace ags_remote
 		Mode m_Window;
 	};
 
-	// Shared by the compositor thread (AGS_REMOTE) and the Wayland backend thread (configures).
+	// Shared by the compositor thread (MYGS_REMOTE) and the Wayland backend thread (configures).
 	inline std::mutex g_OutputMutex;
 	inline Output g_Output;
 
@@ -294,18 +294,18 @@ namespace ags_remote
 		height = height * num / den;
 	}
 
-	// AGS_CAPTURE_ON_DEMAND=1: no capture node until AGS_REMOTE asks for one.
+	// MYGS_CAPTURE_ON_DEMAND=1: no capture node until MYGS_REMOTE asks for one.
 	inline bool capture_on_demand()
 	{
 		static const bool s_bOnDemand = []
 		{
-			const char *env = getenv( "AGS_CAPTURE_ON_DEMAND" );
+			const char *env = getenv( "MYGS_CAPTURE_ON_DEMAND" );
 			return env && strcmp( env, "1" ) == 0;
 		}();
 		return s_bOnDemand;
 	}
 
-	// The refusal reason, or null. A remote only runs under AGS_CAPTURE_ON_DEMAND=1: otherwise the
+	// The refusal reason, or null. A remote only runs under MYGS_CAPTURE_ON_DEMAND=1: otherwise the
 	// session node a stream is reading would be torn down by any X client.
 	inline const char *refusal( const Parsed &parsed, bool bOnDemand )
 	{

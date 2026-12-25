@@ -29,9 +29,9 @@
  *   says above. Not that I can really do anything about it
  */
 
-#include "ags_ready.hpp"
-#include "ags_highlight.hpp"
-#include "ags_output_mode.hpp"
+#include "mygs_ready.hpp"
+#include "mygs_highlight.hpp"
+#include "mygs_output_mode.hpp"
 #include "backend.h"
 #include "gamescope_shared.h"
 #include "xwayland_ctx.hpp"
@@ -116,12 +116,12 @@
 
 static const int g_nBaseCursorScale = 36;
 
-#include "ags_cursor.hpp"
-#include "ags_identity.hpp"
-#include "ags_follow_window.hpp"
-#include "ags_frame.hpp"
-#include "ags_wine_wayland.hpp"
-#include "ags_remote.hpp"
+#include "mygs_cursor.hpp"
+#include "mygs_identity.hpp"
+#include "mygs_follow_window.hpp"
+#include "mygs_frame.hpp"
+#include "mygs_wine_wayland.hpp"
+#include "mygs_remote.hpp"
 #if HAVE_PIPEWIRE
 #include "pipewire.hpp"
 #endif
@@ -677,7 +677,7 @@ static void
 update_screenshot_color_mgmt()
 {
 	create_color_mgmt_luts(k_ScreenshotColorMgmt, g_ScreenshotColorMgmtLuts);
-	// AGS: SDR content in the PQ capture follows --hdr-sdr-content-nits and
+	// MyGS: SDR content in the PQ capture follows --hdr-sdr-content-nits and
 	// keeps its BT.709 colours instead of being stretched to BT.2020.
 	gamescope_color_mgmt_t hdr = k_ScreenshotColorMgmtHDR;
 	hdr.sdrGamutWideness = 0.f;
@@ -1833,7 +1833,7 @@ static gamescope::CBufferMemoizer s_BufferMemos;
 // A dmabuf keeps its texture for its life. A shm buffer is copied when it is imported and the
 // client draws into it again after the release, so it is imported at every commit (a memoized
 // copy would show its first picture forever: Wine's GDI windows reuse their shm buffers).
-static gamescope::Rc<CVulkanTexture> import_buffer_texture( struct wlr_buffer *buf, const ags_wine_wayland::Box *pSource = nullptr )
+static gamescope::Rc<CVulkanTexture> import_buffer_texture( struct wlr_buffer *buf, const mygs_wine_wayland::Box *pSource = nullptr )
 {
 	if ( gamescope::OwningRc<CVulkanTexture> pTexture = s_BufferMemos.LookupVulkanTexture( buf ) )
 		return pTexture;
@@ -1971,25 +1971,25 @@ window_is_fullscreen( steamcompmgr_win_t *w )
 		( w->type == steamcompmgr_win_type_t::XDG && w->xdg().surface.bFullscreen ) );
 }
 
-// AGS_STREAMSCOPE_FOLLOW_WINDOW: the host window is the focused window's own size, shown 1:1.
-static bool g_bAgsFollowOneToOne = false;
+// MYGS_STREAMSCOPE_FOLLOW_WINDOW: the host window is the focused window's own size, shown 1:1.
+static bool g_bMygsFollowOneToOne = false;
 // Nested local play: the size the picture is composed at, the game's drawn shape (0x0: the screen).
-static ags_follow::Size g_agsFollowPicture{ 0, 0 };
+static mygs_follow::Size g_mygsFollowPicture{ 0, 0 };
 
-static ags_frame::Reporter s_agsReporter;
-// This pass's focus snapshot, for the AGS_REMOTE render report later in the pass.
-static std::optional<ags_frame::Focus> s_agsFocus;
+static mygs_frame::Reporter s_mygsReporter;
+// This pass's focus snapshot, for the MYGS_REMOTE render report later in the pass.
+static std::optional<mygs_frame::Focus> s_mygsFocus;
 
 // The only reader of window and surface fields for MyGS reporting. A native window's sizes are
 // read under wlserver_lock, which the wlserver thread holds while a commit writes them, so they
 // come from one commit. No focus window (Wine hides its surface at start, a stream ends): nullopt.
-static std::optional<ags_frame::Focus> ags_snapshot_focus( global_focus_t *pFocus )
+static std::optional<mygs_frame::Focus> mygs_snapshot_focus( global_focus_t *pFocus )
 {
 	steamcompmgr_win_t *w = pFocus ? pFocus->focusWindow : nullptr;
 	if ( !w )
 		return std::nullopt;
 
-	ags_frame::Focus focus;
+	mygs_frame::Focus focus;
 	focus.seq = w->seq;
 	focus.overlay = w->IsAnyOverlay();
 	focus.fullscreen = window_is_fullscreen( w );
@@ -2028,12 +2028,12 @@ static std::optional<ags_frame::Focus> ags_snapshot_focus( global_focus_t *pFocu
 // All state, including the two output-size caches, belongs to the compositor thread.
 struct Highlight final : gamescope::IWaitable
 {
-	ags_highlight::Server server;
-	std::optional<ags_highlight::Rect> source( global_focus_t *focus )
+	mygs_highlight::Server server;
+	std::optional<mygs_highlight::Rect> source( global_focus_t *focus )
 	{
 		if ( server.state().boxes.empty() )
 			return std::nullopt;
-		auto snapshot = ags_snapshot_focus( focus );
+		auto snapshot = mygs_snapshot_focus( focus );
 		if ( !snapshot )
 			return std::nullopt;
 		auto rect = server.state().surface( snapshot->windowW, snapshot->windowH );
@@ -2046,13 +2046,13 @@ struct Highlight final : gamescope::IWaitable
 		return rect;
 	}
 	uint64_t serial = 0;
-	ags_highlight::Capture captured{};
+	mygs_highlight::Capture captured{};
 	gamescope::Rc<commit_t> lastCommit;
 	FrameInfo_t::Layer_t lastBase{};
 	struct Cache
 	{
-		ags_highlight::Rect window;
-		std::optional<ags_highlight::Rect> single;
+		mygs_highlight::Rect window;
+		std::optional<mygs_highlight::Rect> single;
 		int width, height;
 		vec2_t offset, scale;
 		gamescope::OwningRc<CVulkanTexture> texture, spare;
@@ -2065,12 +2065,12 @@ struct Highlight final : gamescope::IWaitable
 			single.reset();
 		}
 
-		void update( const ags_highlight::State &state )
+		void update( const mygs_highlight::State &state )
 		{
 			if ( texture && single && state.boxes.size() == 1 )
 			{
 				auto next = state.map( window, state.boxes.front() );
-				if ( auto shift = ags_highlight::translation( *single, next, width, height ) )
+				if ( auto shift = mygs_highlight::translation( *single, next, width, height ) )
 				{
 					offset.x -= shift->x;
 					offset.y -= shift->y;
@@ -2097,7 +2097,7 @@ struct Highlight final : gamescope::IWaitable
 		hasRepaint = hasRepaintNonBasePlane = true;
 	}
 
-	void paint( FrameInfo_t &frame, ags_highlight::Rect window, Cache &cache )
+	void paint( FrameInfo_t &frame, mygs_highlight::Rect window, Cache &cache )
 	{
 		if ( window.width <= 0 || window.height <= 0 )
 			return;
@@ -2116,7 +2116,7 @@ struct Highlight final : gamescope::IWaitable
 			cache.height = height;
 			if ( server.state().boxes.size() == 1 )
 				cache.single = server.state().map( window, server.state().boxes.front() );
-			auto image = ags_highlight::render( server.state(), window, width, height );
+			auto image = mygs_highlight::render( server.state(), window, width, height );
 			if ( image.pixels.empty() )
 				return;
 			// Write an idle coherent image. The usual bits uploader waits
@@ -2178,24 +2178,24 @@ struct Highlight final : gamescope::IWaitable
 static std::unique_ptr<Highlight> highlight;
 
 // After the pass's paint: host events, the follow decisions and the nested window's shape.
-static void ags_after_paint( global_focus_t *pFocus, ags_frame::Painted painted )
+static void mygs_after_paint( global_focus_t *pFocus, mygs_frame::Painted painted )
 {
-	s_agsFocus = ags_snapshot_focus( pFocus );
+	s_mygsFocus = mygs_snapshot_focus( pFocus );
 	gamescope::INestedHints *pHints = pFocus ? pFocus->GetNestedHints() : nullptr;
-	const ags_frame::Inputs inputs{ ags_follow::enabled() && pHints, ags_follow::content_enabled() && pHints,
+	const mygs_frame::Inputs inputs{ mygs_follow::enabled() && pHints, mygs_follow::content_enabled() && pHints,
 		uint32_t( g_nNestedWidth ), uint32_t( g_nNestedHeight ), get_time_in_nanos() };
-	const ags_frame::Events events = s_agsReporter.step( s_agsFocus, painted, inputs );
+	const mygs_frame::Events events = s_mygsReporter.step( s_mygsFocus, painted, inputs );
 
 	if ( events.focus )
 	{
 		if ( highlight && highlight->server.focus( *events.focus ) )
 			highlight->damage();
-		ags_ready::focus( *events.focus );
+		mygs_ready::focus( *events.focus );
 	}
 	if ( events.firstFrame )
-		ags_ready::first_frame( *events.firstFrame, painted.time );
+		mygs_ready::first_frame( *events.firstFrame, painted.time );
 	if ( events.size )
-		ags_ready::window_size( events.size->window, events.size->width, events.size->height );
+		mygs_ready::window_size( events.size->window, events.size->width, events.size->height );
 
 	if ( events.followChanged )
 	{
@@ -2204,17 +2204,17 @@ static void ags_after_paint( global_focus_t *pFocus, ags_frame::Painted painted 
 	}
 	if ( events.followWindow )
 	{
-		const ags_follow::Size size = events.followWindow->value_or( ags_follow::Size{ 0, 0 } );
-		g_bAgsFollowOneToOne = pHints->SetFollowWindow( size.width, size.height ) && events.followWindow->has_value();
+		const mygs_follow::Size size = events.followWindow->value_or( mygs_follow::Size{ 0, 0 } );
+		g_bMygsFollowOneToOne = pHints->SetFollowWindow( size.width, size.height ) && events.followWindow->has_value();
 	}
 	if ( events.followContent )
 	{
-		const ags_follow::Size picture = *events.followContent;
-		const ags_follow::Size screen{ inputs.screenW, inputs.screenH };
+		const mygs_follow::Size picture = *events.followContent;
+		const mygs_follow::Size screen{ inputs.screenW, inputs.screenH };
 		if ( pHints->SetFollowContent( picture.width, picture.height ) )
 		{
-			g_agsFollowPicture = picture == screen ? ags_follow::Size{ 0, 0 } : picture;
-			xwm_log.infof( "AGS follow: game draws %ux%u, screen %ux%u -> picture %ux%u",
+			g_mygsFollowPicture = picture == screen ? mygs_follow::Size{ 0, 0 } : picture;
+			xwm_log.infof( "MyGS follow: game draws %ux%u, screen %ux%u -> picture %ux%u",
 				events.drawn.width, events.drawn.height, screen.width, screen.height, picture.width, picture.height );
 			hasRepaint = true;
 		}
@@ -2223,15 +2223,15 @@ static void ags_after_paint( global_focus_t *pFocus, ags_frame::Painted painted 
 
 void calc_scale_factor_scaler(GamescopeUpscaleScaler eScaler, float &out_scale_x, float &out_scale_y, float sourceWidth, float sourceHeight)
 {
-	if ( g_bAgsFollowOneToOne )
+	if ( g_bMygsFollowOneToOne )
 	{
 		out_scale_x = out_scale_y = 1.0f;
 		return;
 	}
 
 	// Composing at the game's drawn size fills the output with it; the pointer maps through the same scale.
-	const float flScreenWidth = g_agsFollowPicture.width ? g_agsFollowPicture.width : g_nNestedWidth;
-	const float flScreenHeight = g_agsFollowPicture.height ? g_agsFollowPicture.height : g_nNestedHeight;
+	const float flScreenWidth = g_mygsFollowPicture.width ? g_mygsFollowPicture.width : g_nNestedWidth;
+	const float flScreenHeight = g_mygsFollowPicture.height ? g_mygsFollowPicture.height : g_nNestedHeight;
 
 	float XOutputRatio = currentOutputWidth / flScreenWidth;
 	float YOutputRatio = currentOutputHeight / flScreenHeight;
@@ -2617,18 +2617,18 @@ bool MouseCursor::getTexture()
 
 	m_imageEmpty = bNoCursor;
 
-	m_agsPixels.clear();
-	m_agsWidth = m_agsHeight = 0;
+	m_mygsPixels.clear();
+	m_mygsWidth = m_mygsHeight = 0;
 	// The content read below comes out of cursorBuffer, which is only the surface's size.
 	nContentWidth = std::min( nContentWidth, (int)surfaceWidth );
 	nContentHeight = std::min( nContentHeight, (int)surfaceHeight );
-	if ( !bNoCursor && nContentWidth <= ags_cursor::k_nMaxSide && nContentHeight <= ags_cursor::k_nMaxSide )
+	if ( !bNoCursor && nContentWidth <= mygs_cursor::k_nMaxSide && nContentHeight <= mygs_cursor::k_nMaxSide )
 	{
-		m_agsWidth = nContentWidth;
-		m_agsHeight = nContentHeight;
-		m_agsPixels.resize( (size_t)nContentWidth * nContentHeight );
+		m_mygsWidth = nContentWidth;
+		m_mygsHeight = nContentHeight;
+		m_mygsPixels.resize( (size_t)nContentWidth * nContentHeight );
 		for ( int i = 0; i < nContentHeight; i++ )
-			memcpy( &m_agsPixels[(size_t)i * nContentWidth], &cursorBuffer[(size_t)i * surfaceWidth], (size_t)nContentWidth * 4 );
+			memcpy( &m_mygsPixels[(size_t)i * nContentWidth], &cursorBuffer[(size_t)i * surfaceWidth], (size_t)nContentWidth * 4 );
 	}
 
 	m_dirty = false;
@@ -2689,7 +2689,7 @@ void MouseCursor::GetDesiredSize( int& nWidth, int &nHeight )
 	nHeight = nSize;
 }
 
-static ags_wine_wayland::ContentRect xdg_content_rect( steamcompmgr_win_t *w )
+static mygs_wine_wayland::ContentRect xdg_content_rect( steamcompmgr_win_t *w )
 {
 	const wlserver_xdg_surface_info &info = w->xdg().surface;
 	// A painted surface tree is drawn in toplevel coordinates, which are the pointer's.
@@ -2719,25 +2719,25 @@ bool MouseCursor::paint(steamcompmgr_win_t *window, steamcompmgr_win_t *fit, str
 	// toplevel coordinates (ported from upstream e84fdf0, plus the content's place in the toplevel).
 	if ( window->type == steamcompmgr_win_type_t::XDG )
 	{
-		const ags_wine_wayland::ContentRect content = xdg_content_rect( window );
+		const mygs_wine_wayland::ContentRect content = xdg_content_rect( window );
 		if ( content.valid() )
 		{
-			winX = ags_wine_wayland::toplevel_to_buffer( winX, content.nX, content.nSurfaceWidth, content.nBufferWidth );
-			winY = ags_wine_wayland::toplevel_to_buffer( winY, content.nY, content.nSurfaceHeight, content.nBufferHeight );
+			winX = mygs_wine_wayland::toplevel_to_buffer( winX, content.nX, content.nSurfaceWidth, content.nBufferWidth );
+			winY = mygs_wine_wayland::toplevel_to_buffer( winY, content.nY, content.nSurfaceHeight, content.nBufferHeight );
 			sourceWidth = content.nBufferWidth;
 			sourceHeight = content.nBufferHeight;
 		}
 	}
 
 	bool isFocusWindow = (window == m_ctx->focus.focusWindow);
-	// AGS: paint_window sizes and centres the focus window from its committed buffer, which
+	// MyGS: paint_window sizes and centres the focus window from its committed buffer, which
 	// for a bypassed child (a 1920 game in a 2412 toplevel) is not the X geometry; match it.
 	if ( isFocusWindow && !( window->type == steamcompmgr_win_type_t::XDG && window->xdg().bPaintTree ) )
 	{
 		if ( commit_t *pCommit = get_window_last_done_commit_peek( window ); pCommit && pCommit->vulkanTex )
 		{
-			const auto size = ags_cursor::CursorSourceSize( { sourceWidth, sourceHeight },
-				ags_cursor::Size{ (int32_t)pCommit->vulkanTex->width(), (int32_t)pCommit->vulkanTex->height() } );
+			const auto size = mygs_cursor::CursorSourceSize( { sourceWidth, sourceHeight },
+				mygs_cursor::Size{ (int32_t)pCommit->vulkanTex->width(), (int32_t)pCommit->vulkanTex->height() } );
 			sourceWidth = size.width;
 			sourceHeight = size.height;
 		}
@@ -2937,7 +2937,7 @@ gamescope::ConVar<bool> cv_paint_debug_pause_base_plane( "paint_debug_pause_base
 static FrameInfo_t::Layer_t *
 paint_window_commit( const gamescope::Rc<commit_t> &lastCommit, steamcompmgr_win_t *w, steamcompmgr_win_t *scaleW, struct FrameInfo_t *frameInfo,
 			  MouseCursor *cursor, PaintWindowFlags flags = 0, float flOpacityScale = 1.0f, steamcompmgr_win_t *fit = nullptr,
-			  ags_highlight::Rect *highlightBounds = nullptr )
+			  mygs_highlight::Rect *highlightBounds = nullptr )
 
 {
 	int32_t sourceWidth, sourceHeight;
@@ -2989,7 +2989,7 @@ paint_window_commit( const gamescope::Rc<commit_t> &lastCommit, steamcompmgr_win
 		// are using the bypass layer, we don't get that, so we need to handle
 		// this case explicitly.
 		if ( w == scaleW && w->type == steamcompmgr_win_type_t::XDG && w->xdg().bPaintTree ) {
-			// AGS: a native window's surface tree is drawn in its toplevel's coordinates.
+			// MyGS: a native window's surface tree is drawn in its toplevel's coordinates.
 			sourceWidth = baseWidth = std::max<int32_t>( w->xdg().surface.nSurfaceWidth, 1 );
 			sourceHeight = baseHeight = std::max<int32_t>( w->xdg().surface.nSurfaceHeight, 1 );
 		} else if (w == scaleW) {
@@ -3095,7 +3095,7 @@ paint_window_commit( const gamescope::Rc<commit_t> &lastCommit, steamcompmgr_win
 	frameInfo->focusedWindowOffset = { float( -baseXOffset ), float( -baseYOffset ) };
 
 	if ( highlightBounds )
-		*highlightBounds = ags_highlight::paintedRect( windowWidth, windowHeight,
+		*highlightBounds = mygs_highlight::paintedRect( windowWidth, windowHeight,
 			frameInfo->focusedWindowOffset.x, frameInfo->focusedWindowOffset.y,
 			frameInfo->focusedWindowScale.x, frameInfo->focusedWindowScale.y );
 
@@ -3142,12 +3142,12 @@ paint_window_commit( const gamescope::Rc<commit_t> &lastCommit, steamcompmgr_win
 static PooledImage_t *GetPooledImage( std::vector<PooledImage_t> &images, size_t &uNextImage, uint32_t uWidth, uint32_t uHeight, uint32_t uDrmFormat, const CVulkanTexture::createFlags &imageFlags, const char *pszName );
 static std::optional<VulkanTimelinePoint_t> GetBufferWait( PooledImage_t &image, const std::shared_ptr<gamescope::CAcquireTimelinePoint> &pAcquirePoint, struct wlr_buffer *pBuffer );
 
-// AGS: the surfaces of a native (XDG) window that have something to paint, bottom first.
+// MyGS: the surfaces of a native (XDG) window that have something to paint, bottom first.
 struct XdgPaintTree_t
 {
 	// Surface serials (wlserver_wl_surface_info::ulSerial), never pointers kept past the lock.
 	std::vector<uint64_t> surfaces;
-	std::vector<ags_wine_wayland::TreeSurface> rects;
+	std::vector<mygs_wine_wayland::TreeSurface> rects;
 	std::vector<size_t> visible;
 	size_t nContent = SIZE_MAX;
 	// The content's viewport source box, in buffer pixels.
@@ -3235,11 +3235,11 @@ static bool xdg_collect_tree( steamcompmgr_win_t *w, const gamescope::Rc<commit_
 	if ( tree.nContent != SIZE_MAX )
 		tree.rects[ tree.nContent ].bOpaque = true;
 
-	tree.visible = ags_wine_wayland::visible_surfaces( tree.rects );
-	const bool bContentFills = tree.nContent == SIZE_MAX || ags_wine_wayland::content_fills(
-		ags_wine_wayland::source_pixels( tree.contentSource.x, tree.contentSource.y, tree.contentSource.width, tree.contentSource.height, nContentBufferWidth, nContentBufferHeight ),
-		nContentBufferWidth, nContentBufferHeight, tree.rects[ tree.nContent ].rect, g_bAgsFollowOneToOne );
-	const bool bTree = !ags_wine_wayland::content_only( tree.rects, tree.visible, tree.nContent, { 0, 0, nToplevelWidth, nToplevelHeight }, bContentFills );
+	tree.visible = mygs_wine_wayland::visible_surfaces( tree.rects );
+	const bool bContentFills = tree.nContent == SIZE_MAX || mygs_wine_wayland::content_fills(
+		mygs_wine_wayland::source_pixels( tree.contentSource.x, tree.contentSource.y, tree.contentSource.width, tree.contentSource.height, nContentBufferWidth, nContentBufferHeight ),
+		nContentBufferWidth, nContentBufferHeight, tree.rects[ tree.nContent ].rect, g_bMygsFollowOneToOne );
+	const bool bTree = !mygs_wine_wayland::content_only( tree.rects, tree.visible, tree.nContent, { 0, 0, nToplevelWidth, nToplevelHeight }, bContentFills );
 	const size_t uPainted = bTree ? tree.visible.size() : 1;
 	if ( uPainted != w->xdg().uPaintedSurfaces )
 	{
@@ -3340,9 +3340,9 @@ static FrameInfo_t::Layer_t *paint_xdg_tree( steamcompmgr_win_t *w, const gamesc
 	const int nFirst = frameInfo->layers.count() - 1;
 	frameInfo->layers.truncate( nFirst );
 
-	const ags_wine_wayland::PointerMapping window{ windowLayer.scale.x, windowLayer.scale.y, windowLayer.offset.x, windowLayer.offset.y };
+	const mygs_wine_wayland::PointerMapping window{ windowLayer.scale.x, windowLayer.scale.y, windowLayer.offset.x, windowLayer.offset.y };
 	const size_t uMax = size_t( std::max( 1, k_nMaxLayers - nFirst - k_nXdgTreeReservedLayers - int( reserveHighlight ) ) );
-	const std::vector<size_t> layers = ags_wine_wayland::fit_layers( tree.rects, tree.visible, tree.nContent, uMax );
+	const std::vector<size_t> layers = mygs_wine_wayland::fit_layers( tree.rects, tree.visible, tree.nContent, uMax );
 	if ( layers.size() < tree.visible.size() )
 	{
 		static size_t s_uLastDropped = 0;
@@ -3398,7 +3398,7 @@ static FrameInfo_t::Layer_t *paint_xdg_tree( steamcompmgr_win_t *w, const gamesc
 			pLayer->hdr_metadata_blob = nullptr;
 		}
 		pLayer->ctm = pLayer->colorspace == GAMESCOPE_APP_TEXTURE_COLORSPACE_SCRGB ? s_scRGB709To2020Matrix : nullptr;
-		const ags_wine_wayland::PointerMapping m = ags_wine_wayland::place_surface( window, tree.rects[ i ].rect, flSrcX, flSrcY, flSrcWidth, flSrcHeight );
+		const mygs_wine_wayland::PointerMapping m = mygs_wine_wayland::place_surface( window, tree.rects[ i ].rect, flSrcX, flSrcY, flSrcWidth, flSrcHeight );
 		pLayer->scale = { m.flScaleX, m.flScaleY };
 		pLayer->offset = { m.flOffsetX, m.flOffsetY };
 		// Layers above the window's first stack like override windows.
@@ -3419,7 +3419,7 @@ static FrameInfo_t::Layer_t *paint_xdg_tree( steamcompmgr_win_t *w, const gamesc
 static bool
 paint_window(global_focus_t *pFocus, steamcompmgr_win_t *w, steamcompmgr_win_t *scaleW, struct FrameInfo_t *frameInfo,
 			  MouseCursor *cursor, PaintWindowFlags flags = 0, float flOpacityScale = 1.0f, steamcompmgr_win_t *fit = nullptr,
-			  ags_highlight::Rect *highlightBounds = nullptr )
+			  mygs_highlight::Rect *highlightBounds = nullptr )
 {
 	gamescope::Rc<commit_t> lastCommit;
 	if ( w )
@@ -3447,7 +3447,7 @@ paint_window(global_focus_t *pFocus, steamcompmgr_win_t *w, steamcompmgr_win_t *
 		}
 	}
 
-	// AGS: a native window paints its whole surface tree unless its content alone shows.
+	// MyGS: a native window paints its whole surface tree unless its content alone shows.
 	XdgPaintTree_t tree;
 	const bool bTree = w && w == scaleW && w->type == steamcompmgr_win_type_t::XDG && lastCommit != nullptr && xdg_collect_tree( w, lastCommit, tree );
 	if ( w && w->type == steamcompmgr_win_type_t::XDG )
@@ -3508,12 +3508,12 @@ static void update_touch_scaling( const struct FrameInfo_t *frameInfo )
 	if ( !frameInfo->layers.count() )
 		return;
 
-	ags_wine_wayland::PointerMapping mapping{ frameInfo->focusedWindowScale.x, frameInfo->focusedWindowScale.y,
+	mygs_wine_wayland::PointerMapping mapping{ frameInfo->focusedWindowScale.x, frameInfo->focusedWindowScale.y,
 		frameInfo->focusedWindowOffset.x, frameInfo->focusedWindowOffset.y };
 	// The mapping reaches the painted buffer; a native window's pointer space is its toplevel.
 	global_focus_t *pFocus = GetCurrentMouseFocus();
 	if ( pFocus && pFocus->focusWindow && pFocus->focusWindow->type == steamcompmgr_win_type_t::XDG )
-		mapping = ags_wine_wayland::buffer_to_toplevel( mapping, xdg_content_rect( pFocus->focusWindow ) );
+		mapping = mygs_wine_wayland::buffer_to_toplevel( mapping, xdg_content_rect( pFocus->focusWindow ) );
 
 	focusedWindowScaleX = mapping.flScaleX;
 	focusedWindowScaleY = mapping.flScaleY;
@@ -3532,13 +3532,13 @@ paint_override_underlays( global_focus_t *pFocus, steamcompmgr_win_t *scaleW, st
 		paint_window( pFocus, pFocus->overrideUnderlayWindows[i], scaleW, frameInfo, cursor, PaintWindowFlag::NoFilter | flags, 1.0f, pFocus->overrideWindow );
 }
 
-// AGS_REMOTE is set: the window is hidden and the picture goes to a remote device. Compositor thread.
-static bool s_bAgsRemote = false;
-// AGS_REMOTE: a ready frame latched in a vblank pass (every FIFO frame) is captured at the end of
+// MYGS_REMOTE is set: the window is hidden and the picture goes to a remote device. Compositor thread.
+static bool s_bMygsRemote = false;
+// MYGS_REMOTE: a ready frame latched in a vblank pass (every FIFO frame) is captured at the end of
 // the pass, after the game's frame callback and presentation feedback. Captured first, the wait
 // came out of the game's next frame and a 4K FIFO game fell to about 30 fps.
-static bool s_bAgsRemoteVBlankPass = false;
-static unsigned s_uAgsRemoteReadyPending = 0;
+static bool s_bMygsRemoteVBlankPass = false;
+static unsigned s_uMygsRemoteReadyPending = 0;
 
 #if HAVE_PIPEWIRE
 static void pick_decoration_windows( focus_t *pFocus );
@@ -3548,20 +3548,20 @@ static void carry_override_underlay( focus_t *pFocus, steamcompmgr_win_t *pPrevi
 // Synthetic focus for the capture stream, connector fields never populated.
 static global_focus_t s_PipewireFocus{};
 
-// AGS private producer: export a newly latched image without waiting another
+// MyGS private producer: export a newly latched image without waiting another
 // display vblank. This never generates app frame callbacks or changes display Hz.
-static bool ags_capture_on_ready()
+static bool mygs_capture_on_ready()
 {
-    static const bool enabled = [] { const char *v = getenv("AGS_CAPTURE_ON_READY"); return !v || strcmp(v, "0"); }();
+    static const bool enabled = [] { const char *v = getenv("MYGS_CAPTURE_ON_READY"); return !v || strcmp(v, "0"); }();
     return enabled;
 }
 
-// AGS: send the cursor to a receiver that draws it. Returns whether the picture leaves
+// MyGS: send the cursor to a receiver that draws it. Returns whether the picture leaves
 // it out: false keeps a cursor too large for a record in the picture.
-static bool ags_export_cursor( global_focus_t *pFocus, steamcompmgr_win_t *fit, FrameInfo_t *frameInfo, uint32_t uWidth, uint32_t uHeight )
+static bool mygs_export_cursor( global_focus_t *pFocus, steamcompmgr_win_t *fit, FrameInfo_t *frameInfo, uint32_t uWidth, uint32_t uHeight )
 {
 	MouseCursor *cursor = pFocus->cursor;
-	ags_cursor::State state;
+	mygs_cursor::State state;
 	state.uOutputWidth = uWidth;
 	state.uOutputHeight = uHeight;
 	bool bApart = true;
@@ -3576,15 +3576,15 @@ static bool ags_export_cursor( global_focus_t *pFocus, steamcompmgr_win_t *fit, 
 			pFocus->focusWindow == pFocus->inputFocusWindow ? fit : nullptr, frameInfo, &x, &y, &scale );
 		currentOutputWidth = uBackupWidth;
 		currentOutputHeight = uBackupHeight;
-		const ags_cursor::ImageGeometry source{
-			cursor->agsWidth(), cursor->agsHeight(), cursor->hotspotX(), cursor->hotspotY() };
-		const auto geometry = ags_cursor::ScaleImage( source, scale );
+		const mygs_cursor::ImageGeometry source{
+			cursor->mygsWidth(), cursor->mygsHeight(), cursor->hotspotX(), cursor->hotspotY() };
+		const auto geometry = mygs_cursor::ScaleImage( source, scale );
 		bApart = !bDrawn || geometry.has_value();
 		if ( bDrawn && geometry )
 		{
 			static uint64_t s_ulSourceSerial = 0;
 			static uint64_t s_ulExportSerial = 0;
-			static ags_cursor::ImageGeometry s_exported{};
+			static mygs_cursor::ImageGeometry s_exported{};
 			static std::vector<uint32_t> s_scaledPixels;
 			const bool bResize = source.width != geometry->width || source.height != geometry->height;
 			if ( s_ulSourceSerial != cursor->captureImageSerial() || s_exported != *geometry )
@@ -3595,7 +3595,7 @@ static bool ags_export_cursor( global_focus_t *pFocus, steamcompmgr_win_t *fit, 
 				if ( bResize )
 				{
 					s_scaledPixels.resize( (size_t)geometry->width * geometry->height );
-					stbir_resize_uint8_srgb( (const unsigned char *)cursor->agsPixels().data(),
+					stbir_resize_uint8_srgb( (const unsigned char *)cursor->mygsPixels().data(),
 						source.width, source.height, 0, (unsigned char *)s_scaledPixels.data(),
 						geometry->width, geometry->height, 0, 4, 3, STBIR_FLAG_ALPHA_PREMULTIPLIED );
 				}
@@ -3608,23 +3608,23 @@ static bool ags_export_cursor( global_focus_t *pFocus, steamcompmgr_win_t *fit, 
 			state.nHeight = geometry->height;
 			state.nHotX = geometry->hotX;
 			state.nHotY = geometry->hotY;
-			state.pPixels = bResize ? s_scaledPixels.data() : cursor->agsPixels().data();
+			state.pPixels = bResize ? s_scaledPixels.data() : cursor->mygsPixels().data();
 		}
 	}
-	ags_cursor::Publish( state, get_time_in_nanos() );
-	return bApart && ags_cursor::Available();
+	mygs_cursor::Publish( state, get_time_in_nanos() );
+	return bApart && mygs_cursor::Available();
 }
 
-// File scope so an ended AGS_REMOTE can free it (paint_pipewire does not run again under on-demand).
+// File scope so an ended MYGS_REMOTE can free it (paint_pipewire does not run again under on-demand).
 static struct pipewire_buffer *s_pPipewireBuffer = nullptr;
 
 static bool paint_pipewire(bool fromReady, uint64_t scheduledWake = 0, unsigned readyCount = 0)
 {
 	uint64_t decision = 0, deadline = 0;
 	auto finish = [&]( const char *result, bool sent = false ) {
-		if ( s_bAgsRemote )
+		if ( s_bMygsRemote )
 		{
-			static const char *path = getenv( "AGS_REMOTE_TIMING_FILE" );
+			static const char *path = getenv( "MYGS_REMOTE_TIMING_FILE" );
 			if ( path && *path )
 			{
 				if ( FILE *file = fopen( path, "a" ) )
@@ -3729,8 +3729,8 @@ static bool paint_pipewire(bool fromReady, uint64_t scheduledWake = 0, unsigned 
 		pFocus->cursor->undirty();
 	}
 	// Before the cadence checks: the cursor moves on every vblank, the picture need not.
-	const bool bCursorApart = ags_cursor::Available() && ags_cursor::Requested()
-		&& ags_export_cursor( pFocus, pFocus->overrideWindow, &frameInfo,
+	const bool bCursorApart = mygs_cursor::Available() && mygs_cursor::Requested()
+		&& mygs_export_cursor( pFocus, pFocus->overrideWindow, &frameInfo,
 			s_pPipewireBuffer->texture->width(), s_pPipewireBuffer->texture->height() );
 
 	// If the commits are the same as they were last time, don't repaint and don't push a new buffer on the stream.
@@ -3754,12 +3754,12 @@ static bool paint_pipewire(bool fromReady, uint64_t scheduledWake = 0, unsigned 
 		s_ulLastReadyExport = s_ulLastVisualState = 0;
 	}
 	decision = get_time_in_nanos();
-	const uint64_t captureNow = ags_remote::capture_clock( decision, scheduledWake );
+	const uint64_t captureNow = mygs_remote::capture_clock( decision, scheduledWake );
 	uint64_t capturePeriod = 0;
-	if (ags_capture_on_ready())
+	if (mygs_capture_on_ready())
 	{
 		int fps = gamescope::ConvertmHzToHz(g_nNestedRefresh ? g_nNestedRefresh : g_nOutputRefresh);
-		if (const char *v = getenv("AGS_CAPTURE_MAX_FPS")) fps = atoi(v);
+		if (const char *v = getenv("MYGS_CAPTURE_MAX_FPS")) fps = atoi(v);
 		fps = std::clamp(fps, 1, 240);
 		capturePeriod = 1'000'000'000ull / fps;
 		// A vblank fallback must not repeatedly steal the next-ready slot.
@@ -3828,24 +3828,24 @@ static bool paint_pipewire(bool fromReady, uint64_t scheduledWake = 0, unsigned 
 	currentOutputWidth = uWidth;
 	currentOutputHeight = uHeight;
 
-	// AGS diagnostic: the exact last-done main-layer commit used by paint_window.
+	// MyGS diagnostic: the exact last-done main-layer commit used by paint_window.
 	// present_time is set by commit_t::Signal on fence-ready, not physical display.
-	gamescope::Rc<commit_t> agsContentCommit;
-	if (held) agsContentCommit = highlight->lastCommit;
-	else get_window_last_done_commit(pFocus->focusWindow, agsContentCommit);
-	s_pPipewireBuffer->content_commit_id = agsContentCommit ? agsContentCommit->commitID : 0;
+	gamescope::Rc<commit_t> mygsContentCommit;
+	if (held) mygsContentCommit = highlight->lastCommit;
+	else get_window_last_done_commit(pFocus->focusWindow, mygsContentCommit);
+	s_pPipewireBuffer->content_commit_id = mygsContentCommit ? mygsContentCommit->commitID : 0;
 	// Present time only on the first export of a game commit; cursor, overlay or a new
 	// consumer re-export of the same commit carries none. Commit IDs only grow.
 	static uint64_t s_ulLastExportedContentCommit = 0;
-	s_pPipewireBuffer->content_arrival_ns = agsContentCommit && agsContentCommit->commitID != s_ulLastExportedContentCommit
-	    ? agsContentCommit->arrival_time : 0;
-	s_pPipewireBuffer->content_ready_ns = agsContentCommit ? agsContentCommit->present_time : 0;
-	s_pPipewireBuffer->content_latched_ns = agsContentCommit ? agsContentCommit->latch_time : 0;
-	s_pPipewireBuffer->content_desired_present_ns = agsContentCommit ? agsContentCommit->present_timing.target : 0;
+	s_pPipewireBuffer->content_arrival_ns = mygsContentCommit && mygsContentCommit->commitID != s_ulLastExportedContentCommit
+	    ? mygsContentCommit->arrival_time : 0;
+	s_pPipewireBuffer->content_ready_ns = mygsContentCommit ? mygsContentCommit->present_time : 0;
+	s_pPipewireBuffer->content_latched_ns = mygsContentCommit ? mygsContentCommit->latch_time : 0;
+	s_pPipewireBuffer->content_desired_present_ns = mygsContentCommit ? mygsContentCommit->present_timing.target : 0;
 
 	// Paint the windows we have onto the Pipewire stream.
 	steamcompmgr_win_t *fit = pFocus->overrideWindow;
-	ags_highlight::Rect highlightBounds{};
+	mygs_highlight::Rect highlightBounds{};
 	if ( held )
 	{
 		auto &layer = *frameInfo.layers.push();
@@ -3862,7 +3862,7 @@ static bool paint_pipewire(bool fromReady, uint64_t scheduledWake = 0, unsigned 
 	    ColorspaceIsHDR(frameInfo.layers.get(0).colorspace);
 
 	// Reserve a cursor alongside the launcher layer when both are visible.
-	const bool drawCursor = !bCursorApart && pFocus->inputFocusWindow && pFocus->cursor && ( ShouldDrawCursor() || s_bAgsRemote );
+	const bool drawCursor = !bCursorApart && pFocus->inputFocusWindow && pFocus->cursor && ( ShouldDrawCursor() || s_bMygsRemote );
 	const bool drawExtras = !held && !pFocus->focusWindow->isSteamStreamingClient;
 	const int nReservedLayers = int( !ulFocusAppId && pFocus->overlayWindow && pFocus->overlayWindow->opacity )
 		+ ( drawHighlight ? 1 + int( drawCursor ) : 0 );
@@ -3935,9 +3935,9 @@ static bool paint_pipewire(bool fromReady, uint64_t scheduledWake = 0, unsigned 
 		s_ulLastVisualState = visualState;
 		if ( highlight )
 		{
-			const bool keep = drawHighlight && agsContentCommit && frameInfo.layers.count();
+			const bool keep = drawHighlight && mygsContentCommit && frameInfo.layers.count();
 			highlight->captured = { generation, ulFocusAppId, int( uWidth ), int( uHeight ) };
-			highlight->lastCommit = keep ? agsContentCommit : nullptr;
+			highlight->lastCommit = keep ? mygsContentCommit : nullptr;
 			highlight->lastBase = keep ? frameInfo.layers.get( 0 ) : FrameInfo_t::Layer_t{};
 		}
 		if (fromReady) { s_bReadyCadence = true; s_ulLastReadyExport = captureNow; }
@@ -4008,9 +4008,9 @@ gamescope::ConVar<bool> cv_paint_external_overlay_plane{ "paint_external_overlay
 gamescope::ConVar<bool> cv_paint_cursor_plane{ "paint_cursor_plane", true };
 gamescope::ConVar<bool> cv_paint_mura_plane{ "paint_mura_plane", true };
 
-// painted: set when the frame was presented, for ags_after_paint.
+// painted: set when the frame was presented, for mygs_after_paint.
 static void
-paint_all( global_focus_t *pFocus, bool async, bool bRepeatFrame, ags_frame::Painted &painted )
+paint_all( global_focus_t *pFocus, bool async, bool bRepeatFrame, mygs_frame::Painted &painted )
 {
 	if ( !pFocus )
 		return;
@@ -4083,11 +4083,11 @@ paint_all( global_focus_t *pFocus, bool async, bool bRepeatFrame, ags_frame::Pai
 
 	// If the window we'd paint as the base layer is the streaming client,
 	// find the video underlay and put it up first in the scenegraph
-	// A new focus can paint before ags_after_paint publishes its sequence.
+	// A new focus can paint before mygs_after_paint publishes its sequence.
 	const auto sourceRect = highlight && w && w == pFocus->focusWindow ? highlight->source( pFocus ) : std::nullopt;
 	const bool drawHighlight = sourceRect.has_value();
-	ags_highlight::Rect highlightBounds{};
-	bool agsGameFrame = false;
+	mygs_highlight::Rect highlightBounds{};
+	bool mygsGameFrame = false;
 	if ( cv_paint_primary_plane )
 	{
 		if ( w )
@@ -4117,7 +4117,7 @@ paint_all( global_focus_t *pFocus, bool async, bool bRepeatFrame, ags_frame::Pai
 				uint32_t flags = 0;
 				if ( !bHasVideoUnderlay )
 					flags |= PaintWindowFlag::BasePlane;
-				agsGameFrame = paint_window(pFocus, w, w, &frameInfo, pFocus->cursor, flags, 1.0f, nullptr, drawHighlight ? &highlightBounds : nullptr) && w->opacity;
+				mygsGameFrame = paint_window(pFocus, w, w, &frameInfo, pFocus->cursor, flags, 1.0f, nullptr, drawHighlight ? &highlightBounds : nullptr) && w->opacity;
 				if ( pFocus == GetCurrentMouseFocus() )
 					update_touch_scaling( &frameInfo );
 				
@@ -4135,7 +4135,7 @@ paint_all( global_focus_t *pFocus, bool async, bool bRepeatFrame, ags_frame::Pai
 						: ((currentTime - pFocus->uFadeOutStartTime) / (float)g_FadeOutDuration);
 			
 					paint_cached_base_layer(pFocus->HeldCommits[HELD_COMMIT_FADE], pFocus->CachedPlanes[HELD_COMMIT_FADE], &frameInfo, 1.0f - opacityScale, false);
-					agsGameFrame = paint_window(pFocus, w, w, &frameInfo, pFocus->cursor, PaintWindowFlag::BasePlane | PaintWindowFlag::FadeTarget | PaintWindowFlag::DrawBorders, opacityScale, fit,
+					mygsGameFrame = paint_window(pFocus, w, w, &frameInfo, pFocus->cursor, PaintWindowFlag::BasePlane | PaintWindowFlag::FadeTarget | PaintWindowFlag::DrawBorders, opacityScale, fit,
 						drawHighlight ? &highlightBounds : nullptr);
 				}
 				else
@@ -4150,7 +4150,7 @@ paint_all( global_focus_t *pFocus, bool async, bool bRepeatFrame, ags_frame::Pai
 						}
 					}
 					// Just draw focused window as normal, be it Steam or the game
-					agsGameFrame = paint_window(pFocus, w, w, &frameInfo, pFocus->cursor, PaintWindowFlag::BasePlane | PaintWindowFlag::DrawBorders, 1.0f, fit,
+					mygsGameFrame = paint_window(pFocus, w, w, &frameInfo, pFocus->cursor, PaintWindowFlag::BasePlane | PaintWindowFlag::DrawBorders, 1.0f, fit,
 						drawHighlight ? &highlightBounds : nullptr);
 
 					bool needsScaling = frameInfo.layers.get( 0 ).scale.x < 0.999f && frameInfo.layers.get( 0 ).scale.y < 0.999f;
@@ -4433,7 +4433,7 @@ paint_all( global_focus_t *pFocus, bool async, bool bRepeatFrame, ags_frame::Pai
 	}
 
 	if ( pConnector )
-		painted = ags_frame::Painted{ true, agsGameFrame, get_time_in_nanos() };
+		painted = mygs_frame::Painted{ true, mygsGameFrame, get_time_in_nanos() };
 
 	// A torn frame can be replaced before the next vblank pass reports it.
 	commit_t *pTornCommit = async && pConnector ? pFocus->HeldCommits[ HELD_COMMIT_BASE ].get() : nullptr;
@@ -5938,7 +5938,7 @@ steamcompmgr_xdg_get_possible_focus_windows()
 			continue;
 		}
 
-		// AGS: like an X11 window, an unmapped toplevel shows nothing and must not hold the
+		// MyGS: like an X11 window, an unmapped toplevel shows nothing and must not hold the
 		// focus: the newest native window always sorts first.
 		if ( !win->xdg().surface.mapped )
 			continue;
@@ -6053,34 +6053,34 @@ DumpFocusInfo()
 	}
 }
 
-// Save the focused game window's own icon into AGS's icon theme folder
-// (AGS_STREAMSCOPE_ICON_THEME) as hicolor/<size>x<size>/apps/<app_id>.png, then touch the
+// Save the focused game window's own icon into MyGS's icon theme folder
+// (MYGS_STREAMSCOPE_ICON_THEME) as hicolor/<size>x<size>/apps/<app_id>.png, then touch the
 // hicolor folder so the shell reloads the themed icon its desktop entry names.
 static void
-ags_save_window_icon( const std::shared_ptr<std::vector<uint32_t>> &pIcon )
+mygs_save_window_icon( const std::shared_ptr<std::vector<uint32_t>> &pIcon )
 {
 	static std::vector<uint32_t> s_lastIcon;
 	static std::string s_lastPath;
-	const std::string &theme = ags_identity::icon_theme();
+	const std::string &theme = mygs_identity::icon_theme();
 	if ( theme.empty() || !pIcon || *pIcon == s_lastIcon )
 		return;
-	ags_identity::Icon icon = ags_identity::largest_icon( *pIcon );
+	mygs_identity::Icon icon = mygs_identity::largest_icon( *pIcon );
 	if ( icon.rgba.empty() )
 		return;
 	s_lastIcon = *pIcon;
 
-	uint32_t size = ags_identity::theme_size( icon.width, icon.height );
+	uint32_t size = mygs_identity::theme_size( icon.width, icon.height );
 	std::string hicolor = theme + "/hicolor";
 	std::string folder = hicolor + "/" + std::to_string( size ) + "x" + std::to_string( size ) + "/apps";
 	std::error_code ec;
 	std::filesystem::create_directories( folder, ec );
-	std::string path = folder + "/" + ags_identity::app_id() + ".png";
+	std::string path = folder + "/" + mygs_identity::app_id() + ".png";
 	std::string tmp = path + ".tmp";
 	if ( ec || !stbi_write_png( tmp.c_str(), icon.width, icon.height, 4, icon.rgba.data(), icon.width * 4 ) ||
 	     rename( tmp.c_str(), path.c_str() ) != 0 )
 	{
 		unlink( tmp.c_str() );
-		xwm_log.errorf( "AGS window icon: could not write %s", path.c_str() );
+		xwm_log.errorf( "MyGS window icon: could not write %s", path.c_str() );
 		return;
 	}
 	if ( !s_lastPath.empty() && s_lastPath != path )
@@ -6529,12 +6529,12 @@ determine_and_apply_focus( global_focus_t *pFocus )
 	{
 		if ( pFocus->focusWindow )
 		{
-			pFocus->GetNestedHints()->SetVisible( !s_bAgsRemote );
+			pFocus->GetNestedHints()->SetVisible( !s_bMygsRemote );
 			if ( previousLocalFocus.focusWindow != pFocus->focusWindow )
 			{
 				pFocus->GetNestedHints()->SetTitle( pFocus->focusWindow->title );
 				pFocus->GetNestedHints()->SetIcon( pFocus->focusWindow->icon );
-				ags_save_window_icon( pFocus->focusWindow->icon );
+				mygs_save_window_icon( pFocus->focusWindow->icon );
 			}
 		}
 		else
@@ -6879,8 +6879,8 @@ map_win(xwayland_ctx_t* ctx, Window id, unsigned long sequence)
 	if ( w->xwayland().a.c_class == InputOutput && !w->xwayland().a.override_redirect &&
 	     !w->IsAnyOverlay() && !w->isSysTrayIcon && !win_is_useless( w ) )
 	{
-		s_agsReporter.mapped( w->seq );
-		ags_ready::mapped(w->seq, w->pid, w->appID);
+		s_mygsReporter.mapped( w->seq );
+		mygs_ready::mapped(w->seq, w->pid, w->appID);
 	}
 }
 
@@ -7888,24 +7888,24 @@ static inline float santitize_float( float f )
 }
 
 #if HAVE_PIPEWIRE
-// AGS_REMOTE (ags_remote.hpp). Runs on the compositor thread, which also paints PipeWire frames, so
+// MYGS_REMOTE (mygs_remote.hpp). Runs on the compositor thread, which also paints PipeWire frames, so
 // no capture buffer is in flight while the PipeWire state is torn down or rebuilt.
-static ags_remote::Request s_AgsRemote;
+static mygs_remote::Request s_MygsRemote;
 
-static ags_remote::RenderSize s_AgsRenderSize;
+static mygs_remote::RenderSize s_MygsRenderSize;
 
-static void ags_remote_report_render()
+static void mygs_remote_report_render()
 {
-	if ( !s_agsFocus || s_agsFocus->overlay || !s_agsFocus->renderW )
+	if ( !s_mygsFocus || s_mygsFocus->overlay || !s_mygsFocus->renderW )
 		return;
 
-	if ( s_AgsRenderSize.Update( s_agsFocus->renderW, s_agsFocus->renderH ) )
-		ags_ready::emit_remote( "render seq=%u width=%d height=%d\n",
-		                        s_AgsRemote.seq, s_AgsRenderSize.width, s_AgsRenderSize.height );
+	if ( s_MygsRenderSize.Update( s_mygsFocus->renderW, s_mygsFocus->renderH ) )
+		mygs_ready::emit_remote( "render seq=%u width=%d height=%d\n",
+		                        s_MygsRemote.seq, s_MygsRenderSize.width, s_MygsRenderSize.height );
 }
 
-// Output globals; the caller holds ags_remote::g_OutputMutex.
-static void ags_remote_write_mode( const ags_remote::Mode &mode )
+// Output globals; the caller holds mygs_remote::g_OutputMutex.
+static void mygs_remote_write_mode( const mygs_remote::Mode &mode )
 {
 	g_nOutputWidth = mode.width;
 	g_nOutputHeight = mode.height;
@@ -7915,7 +7915,7 @@ static void ags_remote_write_mode( const ags_remote::Mode &mode )
 	g_nNestedHeight = mode.game_height;
 }
 
-static void ags_remote_apply_xwayland_mode()
+static void mygs_remote_apply_xwayland_mode()
 {
 	wlserver_lock();
 	wlserver_set_xwayland_server_mode( 0, g_nNestedWidth, g_nNestedHeight, g_nOutputRefresh );
@@ -7926,24 +7926,24 @@ static void ags_remote_apply_xwayland_mode()
 
 // Deletes the value Streamscope handled (seq); a newer one the host set meanwhile stays, and its
 // notify follows. X has no compare-and-delete, so the host also waits for the delete (STREAMSCOPE.md).
-static void ags_remote_delete_property( xwayland_ctx_t *ctx, uint32_t seq )
+static void mygs_remote_delete_property( xwayland_ctx_t *ctx, uint32_t seq )
 {
-	const ags_remote::Parsed now = ags_remote::parse( get_string_prop( ctx, ctx->root, ctx->atoms.agsRemote ) );
+	const mygs_remote::Parsed now = mygs_remote::parse( get_string_prop( ctx, ctx->root, ctx->atoms.mygsRemote ) );
 	if ( !now.clear && now.request.seq != seq )
 		return;
-	XDeleteProperty( ctx->dpy, ctx->root, ctx->atoms.agsRemote );
+	XDeleteProperty( ctx->dpy, ctx->root, ctx->atoms.mygsRemote );
 	XFlush( ctx->dpy );
 }
 
 // Back to the window: the last line (result may be null), capture back to the session graph or to
 // none, the window's own output size, and the window shown again by the focus pass.
-static void ags_remote_end( xwayland_ctx_t *ctx, const char *result, bool bDeleteProperty )
+static void mygs_remote_end( xwayland_ctx_t *ctx, const char *result, bool bDeleteProperty )
 {
-	if ( !s_bAgsRemote )
+	if ( !s_bMygsRemote )
 		return;
 	if ( result )
-		ags_ready::emit_remote( "remote seq=%u result=%s\n", s_AgsRemote.seq, result );
-	ags_ready::close_remote();
+		mygs_ready::emit_remote( "remote seq=%u result=%s\n", s_MygsRemote.seq, result );
+	mygs_ready::close_remote();
 	// Remotes run only under on-demand: no session node to make again.
 	if ( stop_pipewire() )
 	{
@@ -7956,61 +7956,61 @@ static void ags_remote_end( xwayland_ctx_t *ctx, const char *result, bool bDelet
 		vulkan_free_capture_textures();
 	}
 
-	ags_remote::Mode window;
+	mygs_remote::Mode window;
 	bool bRestore;
 	{
-		std::lock_guard lock( ags_remote::g_OutputMutex );
-		bRestore = ags_remote::g_Output.End( window );
+		std::lock_guard lock( mygs_remote::g_OutputMutex );
+		bRestore = mygs_remote::g_Output.End( window );
 		if ( bRestore )
-			ags_remote_write_mode( window );
+			mygs_remote_write_mode( window );
 	}
 	if ( bRestore )
-		ags_remote_apply_xwayland_mode();
-	const uint32_t seq = s_AgsRemote.seq;
-	s_bAgsRemote = false;
-	s_AgsRemote = {};
+		mygs_remote_apply_xwayland_mode();
+	const uint32_t seq = s_MygsRemote.seq;
+	s_bMygsRemote = false;
+	s_MygsRemote = {};
 	if ( bDeleteProperty )
-		ags_remote_delete_property( ctx, seq );
-	xwm_log.infof( "AGS_REMOTE %s: window output %ux%u", result ? result : "ended", g_nOutputWidth, g_nOutputHeight );
+		mygs_remote_delete_property( ctx, seq );
+	xwm_log.infof( "MYGS_REMOTE %s: window output %ux%u", result ? result : "ended", g_nOutputWidth, g_nOutputHeight );
 }
 
-static void ags_remote_refuse( xwayland_ctx_t *ctx, const ags_remote::Request &request, const char *reason )
+static void mygs_remote_refuse( xwayland_ctx_t *ctx, const mygs_remote::Request &request, const char *reason )
 {
-	xwm_log.errorf( "AGS_REMOTE refused: %s", reason );
-	if ( ags_ready::remote_fd < 0 && !request.events.empty() )
-		ags_ready::connect_remote( request.events.c_str() );
-	ags_ready::emit_remote( "remote seq=%u result=refused:%s\n", request.seq, reason );
-	if ( s_bAgsRemote )
-		ags_remote_end( ctx, nullptr, false );
-	ags_ready::close_remote();
-	ags_remote_delete_property( ctx, request.seq );
+	xwm_log.errorf( "MYGS_REMOTE refused: %s", reason );
+	if ( mygs_ready::remote_fd < 0 && !request.events.empty() )
+		mygs_ready::connect_remote( request.events.c_str() );
+	mygs_ready::emit_remote( "remote seq=%u result=refused:%s\n", request.seq, reason );
+	if ( s_bMygsRemote )
+		mygs_remote_end( ctx, nullptr, false );
+	mygs_ready::close_remote();
+	mygs_remote_delete_property( ctx, request.seq );
 }
 
-static void ags_remote_begin( xwayland_ctx_t *ctx, const ags_remote::Request &request )
+static void mygs_remote_begin( xwayland_ctx_t *ctx, const mygs_remote::Request &request )
 {
-	if ( s_bAgsRemote && request == s_AgsRemote )
+	if ( s_bMygsRemote && request == s_MygsRemote )
 		return;
 	// A new value while remote: the old receiver is told, the window stays hidden.
-	if ( s_bAgsRemote )
+	if ( s_bMygsRemote )
 	{
-		ags_ready::emit_remote( "remote seq=%u result=replaced\n", s_AgsRemote.seq );
-		ags_ready::close_remote();
+		mygs_ready::emit_remote( "remote seq=%u result=replaced\n", s_MygsRemote.seq );
+		mygs_ready::close_remote();
 	}
-	if ( !ags_ready::connect_remote( request.events.c_str() ) )
-		return ags_remote_refuse( ctx, request, "events" );
+	if ( !mygs_ready::connect_remote( request.events.c_str() ) )
+		return mygs_remote_refuse( ctx, request, "events" );
 	const uint64_t ulStart = get_time_in_nanos();
 	if ( !stop_pipewire() )
-		return ags_remote_refuse( ctx, request, "pipewire" );
+		return mygs_remote_refuse( ctx, request, "pipewire" );
 
 	// Before the mode: the focus pass that follows hides the window before it shows the device's size.
-	s_bAgsRemote = true;
-	s_AgsRemote = request;
+	s_bMygsRemote = true;
+	s_MygsRemote = request;
 	{
-		std::lock_guard lock( ags_remote::g_OutputMutex );
-		const ags_remote::Mode current{ g_nOutputWidth, g_nOutputHeight, g_nOutputRefresh, g_nNestedRefresh, g_nNestedWidth, g_nNestedHeight };
-		ags_remote_write_mode( ags_remote::g_Output.Begin( current, request ) );
+		std::lock_guard lock( mygs_remote::g_OutputMutex );
+		const mygs_remote::Mode current{ g_nOutputWidth, g_nOutputHeight, g_nOutputRefresh, g_nNestedRefresh, g_nNestedWidth, g_nNestedHeight };
+		mygs_remote_write_mode( mygs_remote::g_Output.Begin( current, request ) );
 	}
-	ags_remote_apply_xwayland_mode();
+	mygs_remote_apply_xwayland_mode();
 
 	// After the mode: the capture node starts at the device's size.
 	const bool bNode = init_pipewire( request.pipewire.c_str() );
@@ -8018,53 +8018,53 @@ static void ags_remote_begin( xwayland_ctx_t *ctx, const ags_remote::Request &re
 	const uint64_t ulTakeOverMs = ( get_time_in_nanos() - ulStart ) / 1'000'000;
 	if ( !bNode )
 	{
-		xwm_log.errorf( "AGS_REMOTE seq %u: no node after %llu ms", request.seq, (unsigned long long)ulTakeOverMs );
-		return ags_remote_refuse( ctx, request, "pipewire" );
+		xwm_log.errorf( "MYGS_REMOTE seq %u: no node after %llu ms", request.seq, (unsigned long long)ulTakeOverMs );
+		return mygs_remote_refuse( ctx, request, "pipewire" );
 	}
 
-	ags_ready::emit_remote( "remote seq=%u result=connected node=%u width=%u height=%u refresh=%d\n",
+	mygs_ready::emit_remote( "remote seq=%u result=connected node=%u width=%u height=%u refresh=%d\n",
 	                        request.seq, get_pipewire_stream_node_id(), g_nOutputWidth, g_nOutputHeight,
 	                        gamescope::ConvertmHzToHz( g_nOutputRefresh ) );
-	s_AgsRenderSize = {};
-	ags_remote_report_render();
-	xwm_log.infof( "AGS_REMOTE seq %u: output %ux%u refresh %d mHz game %dx%d, node %u, take-over %llu ms",
+	s_MygsRenderSize = {};
+	mygs_remote_report_render();
+	xwm_log.infof( "MYGS_REMOTE seq %u: output %ux%u refresh %d mHz game %dx%d, node %u, take-over %llu ms",
 	               request.seq, g_nOutputWidth, g_nOutputHeight, g_nOutputRefresh, g_nNestedWidth, g_nNestedHeight,
 	               get_pipewire_stream_node_id(), (unsigned long long)ulTakeOverMs );
 }
 
-static void ags_remote_property( xwayland_ctx_t *ctx )
+static void mygs_remote_property( xwayland_ctx_t *ctx )
 {
-	const ags_remote::Parsed parsed = ags_remote::parse( get_string_prop( ctx, ctx->root, ctx->atoms.agsRemote ) );
-	const char *reason = ags_remote::refusal( parsed, ags_remote::capture_on_demand() );
+	const mygs_remote::Parsed parsed = mygs_remote::parse( get_string_prop( ctx, ctx->root, ctx->atoms.mygsRemote ) );
+	const char *reason = mygs_remote::refusal( parsed, mygs_remote::capture_on_demand() );
 	if ( parsed.clear )
-		ags_remote_end( ctx, "cleared", false );
+		mygs_remote_end( ctx, "cleared", false );
 	else if ( reason )
 	{
-		ags_remote_end( ctx, "cleared", false );
-		ags_remote_refuse( ctx, parsed.request, reason );
+		mygs_remote_end( ctx, "cleared", false );
+		mygs_remote_refuse( ctx, parsed.request, reason );
 	}
 	else
-		ags_remote_begin( ctx, parsed.request );
+		mygs_remote_begin( ctx, parsed.request );
 }
 #endif
 
-// AGS: an output-mode acknowledgement waits until PipeWire holds the new size (at most 1 s),
+// MyGS: an output-mode acknowledgement waits until PipeWire holds the new size (at most 1 s),
 // so the host's new capture consumer never meets the old format.
-struct AgsOutputAck
+struct MygsOutputAck
 {
 	uint32_t seq;
-	ags_output::Mode mode;
+	mygs_output::Mode mode;
 	const char *reason;
 	uint64_t ticket;
 	std::chrono::steady_clock::time_point deadline;
 	// The output before this request, put back when PipeWire never took the new size.
-	ags_output::Mode previous;
+	mygs_output::Mode previous;
 	int previous_nested_refresh;
 };
-static std::optional<AgsOutputAck> s_agsOutputAck;
+static std::optional<MygsOutputAck> s_mygsOutputAck;
 
 // The compositor's output and the game's Xwayland screen move to `mode` together.
-static uint64_t ags_output_set( const ags_output::Mode &mode, int nested_refresh )
+static uint64_t mygs_output_set( const mygs_output::Mode &mode, int nested_refresh )
 {
 	g_nOutputWidth = mode.width;
 	g_nOutputHeight = mode.height;
@@ -8075,7 +8075,7 @@ static uint64_t ags_output_set( const ags_output::Mode &mode, int nested_refresh
 	wlserver_lock();
 	wlserver_set_xwayland_server_mode( 0, g_nNestedWidth, g_nNestedHeight, g_nOutputRefresh );
 	wlserver_unlock();
-	xwm_log.infof( "AGS_OUTPUT_MODE output %dx%d refresh %d mHz game %dx%d", g_nOutputWidth, g_nOutputHeight, g_nOutputRefresh, g_nNestedWidth, g_nNestedHeight );
+	xwm_log.infof( "MYGS_OUTPUT_MODE output %dx%d refresh %d mHz game %dx%d", g_nOutputWidth, g_nOutputHeight, g_nOutputRefresh, g_nNestedWidth, g_nNestedHeight );
 	hasRepaint = true;
 #if HAVE_PIPEWIRE
 	return pipewire_output_changed();
@@ -8084,36 +8084,36 @@ static uint64_t ags_output_set( const ags_output::Mode &mode, int nested_refresh
 #endif
 }
 
-static void ags_output_ack_flush( bool force )
+static void mygs_output_ack_flush( bool force )
 {
-	if ( !s_agsOutputAck )
+	if ( !s_mygsOutputAck )
 		return;
-	const AgsOutputAck &ack = *s_agsOutputAck;
+	const MygsOutputAck &ack = *s_mygsOutputAck;
 	bool settled = true;
 #if HAVE_PIPEWIRE
 	settled = ack.ticket == 0 || pipewire_output_settled( ack.ticket );
 #endif
 	const bool late = std::chrono::steady_clock::now() >= ack.deadline;
-	const auto decision = ags_output::acknowledgement( settled, late, force );
-	if ( decision == ags_output::Ack::Wait )
+	const auto decision = mygs_output::acknowledgement( settled, late, force );
+	if ( decision == mygs_output::Ack::Wait )
 		return;
 	const char *reason = ack.reason;
-	if ( decision == ags_output::Ack::Refuse || decision == ags_output::Ack::Revert )
+	if ( decision == mygs_output::Ack::Refuse || decision == mygs_output::Ack::Revert )
 	{
 		reason = "pipewire";
-		xwm_log.errorf( "AGS_OUTPUT_MODE seq %u refused before PipeWire took the new size", ack.seq );
+		xwm_log.errorf( "MYGS_OUTPUT_MODE seq %u refused before PipeWire took the new size", ack.seq );
 	}
 	// The host keeps recording the old mode after a refusal: the output goes back to it,
 	// so the host's restore and the next capture meet the size the node returns to.
-	if ( decision == ags_output::Ack::Revert )
-		ags_output_set( ack.previous, ack.previous_nested_refresh );
-	ags_ready::emit( "output-mode seq=%u width=%u height=%u refresh=%d hdr=%u result=%s%s\n",
+	if ( decision == mygs_output::Ack::Revert )
+		mygs_output_set( ack.previous, ack.previous_nested_refresh );
+	mygs_ready::emit( "output-mode seq=%u width=%u height=%u refresh=%d hdr=%u result=%s%s\n",
 	                 ack.seq, ack.mode.width, ack.mode.height, gamescope::ConvertmHzToHz( ack.mode.refresh_mhz ),
 	                 ack.mode.hdr, reason ? "refused:" : "applied", reason ? reason : "" );
-	ags_ready::emit_remote( "output-mode seq=%u width=%u height=%u refresh=%d hdr=%u result=%s%s\n",
+	mygs_ready::emit_remote( "output-mode seq=%u width=%u height=%u refresh=%d hdr=%u result=%s%s\n",
 	                        ack.seq, ack.mode.width, ack.mode.height, gamescope::ConvertmHzToHz( ack.mode.refresh_mhz ),
 	                        ack.mode.hdr, reason ? "refused:" : "applied", reason ? reason : "" );
-	s_agsOutputAck.reset();
+	s_mygsOutputAck.reset();
 }
 
 static void
@@ -8430,7 +8430,7 @@ handle_property_notify(xwayland_ctx_t *ctx, XPropertyEvent *ev)
 					if ( pFocus->GetNestedHints() )
 					{
 						pFocus->GetNestedHints()->SetIcon( w->icon );
-						ags_save_window_icon( w->icon );
+						mygs_save_window_icon( w->icon );
 					}
 				}
 			}
@@ -8517,45 +8517,45 @@ handle_property_notify(xwayland_ctx_t *ctx, XPropertyEvent *ev)
 			}
 		}
 	}
-	// AGS: output width, output height, Hz, game width, game height, HDR and sequence.
+	// MyGS: output width, output height, Hz, game width, game height, HDR and sequence.
 	// The last two cardinals are optional. Zero keeps a mode field.
-	if ( ev->atom == ctx->atoms.agsOutputMode )
+	if ( ev->atom == ctx->atoms.mygsOutputMode )
 	{
 		uint64_t output_ticket = 0;
 		std::vector< uint32_t > values;
-		if ( get_prop( ctx, ctx->root, ctx->atoms.agsOutputMode, values ) )
+		if ( get_prop( ctx, ctx->root, ctx->atoms.mygsOutputMode, values ) )
 		{
-			const char *hdr = getenv( "AGS_CAPTURE_HDR10" );
-			const ags_output::Mode current{
+			const char *hdr = getenv( "MYGS_CAPTURE_HDR10" );
+			const mygs_output::Mode current{
 				g_nOutputWidth, g_nOutputHeight, g_nOutputRefresh, g_nNestedWidth, g_nNestedHeight,
 				hdr && strcmp( hdr, "1" ) == 0 ? 2u : 1u,
 			};
-			const auto [mode, reason] = ags_output::parse( values, current );
+			const auto [mode, reason] = mygs_output::parse( values, current );
 			const int previous_nested_refresh = g_nNestedRefresh;
 			if ( !reason && ( values.size() == 5 || mode != current ||
 			                  ( values[2] != 0 && g_nNestedRefresh != mode.refresh_mhz ) ) )
-				output_ticket = ags_output_set( mode, values[2] != 0 ? mode.refresh_mhz : g_nNestedRefresh );
+				output_ticket = mygs_output_set( mode, values[2] != 0 ? mode.refresh_mhz : g_nNestedRefresh );
 			if ( values.size() == 7 )
 			{
 				// An earlier acknowledgement still waiting goes out first, in order; superseded,
 				// it leaves the output to this request.
-				ags_output_ack_flush( true );
-				s_agsOutputAck = AgsOutputAck{ values[6], mode, reason, output_ticket,
+				mygs_output_ack_flush( true );
+				s_mygsOutputAck = MygsOutputAck{ values[6], mode, reason, output_ticket,
 				                               std::chrono::steady_clock::now() + std::chrono::seconds( 1 ),
 				                               current, previous_nested_refresh };
-				ags_output_ack_flush( false );
+				mygs_output_ack_flush( false );
 			}
 		}
 	}
 #if HAVE_PIPEWIRE
-	if ( ev->atom == ctx->atoms.agsRemote )
-		ags_remote_property( ctx );
+	if ( ev->atom == ctx->atoms.mygsRemote )
+		mygs_remote_property( ctx );
 #endif
-	// AGS: 1 while the host's receiver draws the cursor (AGS_CURSOR_FD).
-	if ( ev->atom == ctx->atoms.agsCursorApart )
+	// MyGS: 1 while the host's receiver draws the cursor (MYGS_CURSOR_FD).
+	if ( ev->atom == ctx->atoms.mygsCursorApart )
 	{
-		ags_cursor::SetRequested( get_prop( ctx, ctx->root, ctx->atoms.agsCursorApart, 0 ) != 0 );
-		xwm_log.infof( "AGS_CURSOR_APART %d", ags_cursor::Requested() && ags_cursor::Available() );
+		mygs_cursor::SetRequested( get_prop( ctx, ctx->root, ctx->atoms.mygsCursorApart, 0 ) != 0 );
+		xwm_log.infof( "MYGS_CURSOR_APART %d", mygs_cursor::Requested() && mygs_cursor::Available() );
 		hasRepaint = true;
 	}
 	if ( ev->atom == ctx->atoms.gamescopeFPSLimit )
@@ -9343,10 +9343,10 @@ static gamescope::CommitQueue::SelectionResult handle_done_commit( steamcompmgr_
 	w->receivedDoneCommit = true;
 #if HAVE_PIPEWIRE
 	// Captured as soon as the frame is ready (the done-commit loops run without their lock).
-	if (ags_capture_on_ready() && pipewire_is_streaming())
+	if (mygs_capture_on_ready() && pipewire_is_streaming())
 	{
-		if ( s_bAgsRemoteVBlankPass )
-			++s_uAgsRemoteReadyPending;
+		if ( s_bMygsRemoteVBlankPass )
+			++s_uMygsRemoteReadyPending;
 		else
 			paint_pipewire( true, 0, 1 );
 	}
@@ -10069,7 +10069,7 @@ void check_new_xwayland_res(xwayland_ctx_t *ctx)
 	}
 }
 
-// AGS: a commit of a native window's surface other than its content keeps the newest buffer
+// MyGS: a commit of a native window's surface other than its content keeps the newest buffer
 // to paint as a layer; the one before goes back to the client.
 static void update_xdg_tree_surface( steamcompmgr_win_t *w, ResListEntry_t &entry )
 {
@@ -10177,20 +10177,20 @@ void check_new_xdg_res()
 	}
 	for ( const auto &xdg_win : g_steamcompmgr_xdg_wins )
 		xdg_win->xdg().treeSurfaces.end_batch();
-#if AGS_TEST_HOOKS
+#if MYGS_TEST_HOOKS
 	// Every 2 s: what still holds client release points (a held one can stall the client).
 	static uint64_t s_ulNextReport = 0;
 	const uint64_t ulNow = get_time_in_nanos();
 	if ( ulNow >= s_ulNextReport )
 	{
 		s_ulNextReport = ulNow + 2'000'000'000ull;
-		gamescope::AgsLogHeldReleasePoints();
+		gamescope::MygsLogHeldReleasePoints();
 		for ( const auto &xdg_win : g_steamcompmgr_xdg_wins )
 		{
 			size_t uTreeHeld = 0;
 			for ( const auto &[ ulSerial, tree ] : xdg_win->xdg().treeSurfaces.map )
 				uTreeHeld += tree.pReleasePoint ? 1 : 0;
-			xwm_log.infof( "ags_release: window %u commits %zu tree surfaces %zu (%zu hold a release point) content %p",
+			xwm_log.infof( "mygs_release: window %u commits %zu tree surfaces %zu (%zu hold a release point) content %p",
 				xdg_win->xdg().id, xdg_win->commit_queue.size(), xdg_win->xdg().treeSurfaces.size(), uTreeHeld,
 				(void *)xdg_win->xdg().surface.override_surface.load() );
 		}
@@ -10581,9 +10581,9 @@ void init_xwayland_ctx(uint32_t serverId, gamescope_xwayland_server_t *xwayland_
 	ctx->atoms.gamescopeSharpness = XInternAtom( ctx->dpy, "GAMESCOPE_SHARPNESS", false );
 
 	ctx->atoms.gamescopeXWaylandModeControl = XInternAtom( ctx->dpy, "GAMESCOPE_XWAYLAND_MODE_CONTROL", false );
-	ctx->atoms.agsOutputMode = XInternAtom( ctx->dpy, "AGS_OUTPUT_MODE", false );
-	ctx->atoms.agsCursorApart = XInternAtom( ctx->dpy, "AGS_CURSOR_APART", false );
-	ctx->atoms.agsRemote = XInternAtom( ctx->dpy, "AGS_REMOTE", false );
+	ctx->atoms.mygsOutputMode = XInternAtom( ctx->dpy, "MYGS_OUTPUT_MODE", false );
+	ctx->atoms.mygsCursorApart = XInternAtom( ctx->dpy, "MYGS_CURSOR_APART", false );
+	ctx->atoms.mygsRemote = XInternAtom( ctx->dpy, "MYGS_REMOTE", false );
 	ctx->atoms.gamescopeFPSLimit = XInternAtom( ctx->dpy, "GAMESCOPE_FPS_LIMIT", false );
 	ctx->atoms.gamescopeKeyboardLayout = XInternAtom( ctx->dpy, "GAMESCOPE_KEYBOARD_LAYOUT", false );
 	ctx->atoms.gamescopeLimiterFeedback = XInternAtom( ctx->dpy, "GAMESCOPE_LIMITER_FEEDBACK", false );
@@ -11564,14 +11564,14 @@ steamcompmgr_main(int argc, char **argv)
 			determine_and_apply_focus( pFocus );
 	}
 
-	if ( const char *path = getenv( "AGS_STREAMSCOPE_HIGHLIGHT_SOCKET" ); path )
+	if ( const char *path = getenv( "MYGS_STREAMSCOPE_HIGHLIGHT_SOCKET" ); path )
 	{
 		auto launcher = std::make_unique<Highlight>();
 		if ( launcher->server.start( path ) && g_SteamCompMgrWaiter.AddWaitable( launcher.get() ) )
 			highlight = std::move( launcher );
 		else
 			xwm_log.errorf_errno( "Cannot start launcher highlight socket" );
-		unsetenv( "AGS_STREAMSCOPE_HIGHLIGHT_SOCKET" );
+		unsetenv( "MYGS_STREAMSCOPE_HIGHLIGHT_SOCKET" );
 	}
 
 	if ( readyPipeFD != -1 )
@@ -11654,7 +11654,7 @@ steamcompmgr_main(int argc, char **argv)
 
 		g_SteamCompMgrWaiter.PollEvents();
 
-		ags_output_ack_flush( false );
+		mygs_output_ack_flush( false );
 
 		bool vblank = false;
 		if ( std::optional<gamescope::VBlankTime> pendingVBlank = GetVBlankTimer().ProcessVBlank() )
@@ -11685,7 +11685,7 @@ steamcompmgr_main(int argc, char **argv)
 		if ( bVRR )
 			vblank = vblank || bVRRCanFlip;
 
-		s_bAgsRemoteVBlankPass = s_bAgsRemote && vblank;
+		s_bMygsRemoteVBlankPass = s_bMygsRemote && vblank;
 
 		bool flush_root = false;
 
@@ -12100,12 +12100,12 @@ steamcompmgr_main(int argc, char **argv)
 		}
 
 #if HAVE_PIPEWIRE
-		// AGS_REMOTE: the frame callbacks and presented events are out; capture before this pass paints.
-		s_bAgsRemoteVBlankPass = false;
-		const unsigned readyCount = std::exchange( s_uAgsRemoteReadyPending, 0u );
-		const uint64_t remoteWake = s_bAgsRemote && bIsVBlankFromTimer && !bVRR ? schedule.ulScheduledWakeupPoint : 0;
-		const bool bAgsRemoteAttempted = readyCount && pipewire_is_streaming();
-		if ( bAgsRemoteAttempted )
+		// MYGS_REMOTE: the frame callbacks and presented events are out; capture before this pass paints.
+		s_bMygsRemoteVBlankPass = false;
+		const unsigned readyCount = std::exchange( s_uMygsRemoteReadyPending, 0u );
+		const uint64_t remoteWake = s_bMygsRemote && bIsVBlankFromTimer && !bVRR ? schedule.ulScheduledWakeupPoint : 0;
+		const bool bMygsRemoteAttempted = readyCount && pipewire_is_streaming();
+		if ( bMygsRemoteAttempted )
 			paint_pipewire( true, remoteWake, readyCount );
 #endif
 
@@ -12190,7 +12190,7 @@ steamcompmgr_main(int argc, char **argv)
 			hasRepaint = true;
 
 		bool bPainted = false;
-		ags_frame::Painted agsPainted;
+		mygs_frame::Painted mygsPainted;
 
 		static int nIgnoredOverlayRepaints = 0;
 		static uint64_t s_ulLastContentPaintTime = 0;
@@ -12369,10 +12369,10 @@ steamcompmgr_main(int argc, char **argv)
 
 			if ( bShouldPaint )
 			{
-				ags_frame::Painted painted;
+				mygs_frame::Painted painted;
 				paint_all( pPaintFocus, eFlipType == FlipType::Async, bRepeatFrame, painted );
 				if ( pPaintFocus == GetCurrentFocus() )
-					agsPainted = painted;
+					mygsPainted = painted;
 
 				bPainted = true;
 			}
@@ -12406,7 +12406,7 @@ steamcompmgr_main(int argc, char **argv)
 		}
 
 		// After the repaint flags are cleared, so a follow change repaints in the next pass.
-		ags_after_paint( GetCurrentFocus(), agsPainted );
+		mygs_after_paint( GetCurrentFocus(), mygsPainted );
 
 		publish_mangoapp_snapshot();
 		publish_mangoapp_connector_snapshots();
@@ -12424,15 +12424,15 @@ steamcompmgr_main(int argc, char **argv)
 
 #if HAVE_PIPEWIRE
 		// Drive on vblank, not the timer: under VRR the timer starves (page flips re-arm it).
-		if ( !bAgsRemoteAttempted && vblank && pipewire_is_streaming() )
+		if ( !bMygsRemoteAttempted && vblank && pipewire_is_streaming() )
 			paint_pipewire( false, remoteWake );
 		// Lost: the graph ended, or the host closed the events socket (it exited or dropped the remote).
-		if ( s_bAgsRemote )
+		if ( s_bMygsRemote )
 		{
-			if ( pipewire_lost() || ags_ready::remote_hung_up() )
-				ags_remote_end( root_ctx, "lost", true );
+			if ( pipewire_lost() || mygs_ready::remote_hung_up() )
+				mygs_remote_end( root_ctx, "lost", true );
 			else
-				ags_remote_report_render();
+				mygs_remote_report_render();
 		}
 #endif
 

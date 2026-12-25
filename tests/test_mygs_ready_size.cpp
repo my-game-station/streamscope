@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-#include "../src/ags_ready.hpp"
+#include "../src/mygs_ready.hpp"
 
 #include <cassert>
 
 int main()
 {
-	using namespace ags_ready;
+	using namespace mygs_ready;
 	SizeReporter r;
 
 	// No focus window (Tomb Raider's hidden surface at start, a stream's end): nothing, no state.

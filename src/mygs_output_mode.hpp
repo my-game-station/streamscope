@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <span>
 
-namespace ags_output
+namespace mygs_output
 {
 	// A confirmation belongs to exactly one request on a live node.
 	// The settled counter only grows on a node, so a later ticket confirms an earlier one.
