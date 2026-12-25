@@ -1,3 +1,9 @@
+# Streamscope
+
+The build of [gamescope](https://github.com/ValveSoftware/gamescope) that [MyGS](https://github.com/my-game-station) uses to
+run a game and capture its picture for streaming. It keeps gamescope's history and licence, and adds MyGS's changes on the
+`main` branch. It is made for MyGS: for a general compositor, use gamescope itself. Everything below is gamescope's own text.
+
 ## gamescope: the micro-compositor formerly known as steamcompmgr
 
 In an embedded session usecase, gamescope does the same thing as steamcompmgr, but with less extra copies and latency:
