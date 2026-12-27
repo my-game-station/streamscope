@@ -15,6 +15,7 @@ MyGS's private Gamescope runtime comes from this fork. It starts at Valve's Game
 - Native Wayland clients, chiefly Wine's Wayland driver (see Native Wayland clients).
 - Name the window and process after the game MyGS runs (see Game identity).
 - Draw the launcher selection on the display and in PipeWire capture.
+- Leave with `_exit` once everything is closed: a normal exit unloads the GPU driver under threads and globals that still use it (`tests/clean_exit.sh`).
 
 ## Launcher highlight
 

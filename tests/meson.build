@@ -45,6 +45,9 @@ endif
 mygs_output_mode_test = executable('mygs_output_mode_test', 'test_mygs_output_mode.cpp')
 test('mygs_output_mode', mygs_output_mode_test)
 
+mygs_crash_test = executable('mygs_crash_test', 'test_mygs_crash.cpp')
+test('mygs_crash', mygs_crash_test)
+
 mygs_cursor_test = executable('mygs_cursor_test', 'test_mygs_cursor.cpp', include_directories: srcdir)
 test('mygs_cursor', mygs_cursor_test)
 

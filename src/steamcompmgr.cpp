@@ -9086,6 +9086,10 @@ steamcompmgr_exit(void)
 
 	vulkan_present_wait_shutdown();
 
+	// Its socket file goes here: main() leaves without the globals' destructors.
+	if ( highlight )
+		highlight->server.stop();
+
     gamescope::IBackend::Set( nullptr );
 
     wlserver_lock();

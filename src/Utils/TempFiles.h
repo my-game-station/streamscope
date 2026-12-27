@@ -11,5 +11,7 @@ namespace gamescope
     static constexpr const char k_szGamescopeTempLimiterTemplate[] = "gamescope-limiter-XXXXXXXX";
 
     int MakeTempFile( char ( &pszOutPath )[ PATH_MAX ], const char *pszTemplate, bool bDeferUnlink = false );
+    // The files made with bDeferUnlink; a normal exit removes them too.
+    void UnlinkTempFiles();
     FILE *MakeTempFile( char ( &pszOutPath )[ PATH_MAX ], const char *pszTemplate, const char *pszMode, bool bDeferUnlink = false );
 }

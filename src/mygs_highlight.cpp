@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <utility>
 #include <fcntl.h>
 #include <linux/openat2.h>
 #include <sys/syscall.h>
@@ -111,13 +112,14 @@ namespace mygs_highlight
 		       now.st_dev == original.st_dev && now.st_ino == original.st_ino;
 	}
 
-	Server::~Server()
+	void Server::stop()
 	{
 		if ( !path.empty() && sameSocket( directory, path.c_str(), bound ) )
 			unlinkat( directory, path.c_str(), 0 );
-		for ( int fd : { client, listener, poller, directory } )
-			if ( fd >= 0 )
-				close( fd );
+		path.clear();
+		for ( int *fd : { &client, &listener, &poller, &directory } )
+			if ( *fd >= 0 )
+				close( std::exchange( *fd, -1 ) );
 	}
 
 	bool Server::watch( int fd )
