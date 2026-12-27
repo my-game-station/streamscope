@@ -42,7 +42,8 @@ namespace mygs_highlight
 	public:
 		Server() = default;
 		Server( const Server & ) = delete;
-		~Server();
+		~Server() { stop(); }
+		void stop();
 		bool start( const char *path );
 		int fd() const { return poller; }
 		bool dispatch();

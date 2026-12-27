@@ -18,7 +18,6 @@
 #include <sys/resource.h>
 #include <sys/wait.h>
 
-#include <execinfo.h>
 #include <getopt.h>
 #include <signal.h>
 #include <unistd.h>
@@ -27,6 +26,7 @@
 #include <cerrno>
 
 #include "main.hpp"
+#include "mygs_crash.hpp"
 #include "mygs_cursor.hpp"
 #include "mygs_remote.hpp"
 #include "steamcompmgr.hpp"
@@ -718,22 +718,13 @@ char **g_argv;
 
 extern char **environ;
 
-// MyGS: MyGS's host runs with a hard core limit of 0 (it guards Steam credentials), so a crash
-// leaves no core dump. Print the crashing thread and its stack to stderr (streamscope.log).
-static void mygs_crash_handler( int nSignal )
+// Everything is closed. A normal exit would now unload the GPU driver while the shader, PipeWire
+// and commit threads and the global Vulkan device still use it.
+[[noreturn]] static void leave()
 {
-	char szName[16] = {};
-	pthread_getname_np( pthread_self(), szName, sizeof( szName ) );
-	const char szHead[] = "streamscope: fatal signal ";
-	const char szSignal[] = { char( '0' + nSignal / 10 % 10 ), char( '0' + nSignal % 10 ), ' ', 'i', 'n', ' ' };
-	(void) !write( STDERR_FILENO, szHead, sizeof( szHead ) - 1 );
-	(void) !write( STDERR_FILENO, szSignal, sizeof( szSignal ) );
-	(void) !write( STDERR_FILENO, szName, strlen( szName ) );
-	(void) !write( STDERR_FILENO, "\n", 1 );
-	void *pFrames[ 64 ];
-	backtrace_symbols_fd( pFrames, backtrace( pFrames, 64 ), STDERR_FILENO );
-	signal( nSignal, SIG_DFL );
-	raise( nSignal );
+	gamescope::UnlinkTempFiles();
+	fflush( nullptr );
+	_exit( 0 );
 }
 
 int main(int argc, char **argv)
@@ -934,13 +925,7 @@ int main(int argc, char **argv)
 
 	gamescope::Process::RaiseFdLimit();
 
-	{
-		// backtrace() loads libgcc on its first call, which must not happen in the handler.
-		void *pFrame = nullptr;
-		backtrace( &pFrame, 1 );
-		for ( int nSignal : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT } )
-			signal( nSignal, mygs_crash_handler );
-	}
+	mygs_crash::install();
 
 	if ( gpuvis_trace_init() != -1 )
 	{
@@ -1167,7 +1152,7 @@ int main(int argc, char **argv)
 	if ( !pszMygs || strcmp( pszMygs, "1" ) )
 	{
 		gamescope::Process::WaitForAllChildren();
-		return 0;
+		leave();
 	}
 
 	// MyGS closes the game (graceful, then forced). Nothing answers the desktop's pings
@@ -1176,7 +1161,7 @@ int main(int argc, char **argv)
 	{
 		pid_t nPid = waitpid( -1, nullptr, WNOHANG );
 		if ( nPid == -1 && errno != EINTR )
-			return 0;
+			leave();
 		if ( nPid == 0 )
 		{
 			usleep( 10'000 );
@@ -1184,6 +1169,7 @@ int main(int argc, char **argv)
 		}
 	}
 	fprintf( stderr, "streamscope: children still running at exit, MyGS closes them\n" );
+	leave();
 }
 
 static void steamCompMgrThreadRun(int argc, char **argv)

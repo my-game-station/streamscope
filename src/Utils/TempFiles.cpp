@@ -19,6 +19,10 @@ namespace gamescope
         {
             m_DeferredUnlinks.emplace_front( sPath );
         }
+        void Clear()
+        {
+            m_DeferredUnlinks.clear();
+        }
     private:
         class CDeferUnlink
         {
@@ -39,6 +43,11 @@ namespace gamescope
         std::list<CDeferUnlink> m_DeferredUnlinks;
     };
     static CDeferUnlinks s_DeferredUnlinks;
+
+    void UnlinkTempFiles()
+    {
+        s_DeferredUnlinks.Clear();
+    }
 
     int MakeTempFile( char ( &pszOutPath )[ PATH_MAX ], const char *pszTemplate, bool bDeferUnlink )
     {
